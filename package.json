@@ -16,7 +16,7 @@
     "dev:web": "pnpm --filter @my-plan/web dev",
     "build": "pnpm --filter @my-plan/web build",
     "lint": "pnpm --filter @my-plan/web lint",
-    "test": "pnpm --filter @my-plan/web test",
-    "typecheck": "pnpm --filter @my-plan/web typecheck"
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
   }
 }
