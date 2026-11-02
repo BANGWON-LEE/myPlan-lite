@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next'
 import withPWAInit from 'next-pwa'
+import { fileURLToPath } from 'node:url'
+
+const monorepoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 const withPWA = withPWAInit({
   dest: 'public',
@@ -11,7 +14,7 @@ const withPWA = withPWAInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   turbopack: {},
-  outputFileTracingRoot: process.cwd(),
+  outputFileTracingRoot: monorepoRoot,
 }
 
 export default withPWA(nextConfig)
