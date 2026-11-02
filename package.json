@@ -12,10 +12,13 @@
     }
   },
   "scripts": {
-    "dev": "pnpm --filter @my-plan/web dev",
+    "dev": "pnpm --parallel --filter @my-plan/web --filter @my-plan/api dev",
     "dev:web": "pnpm --filter @my-plan/web dev",
-    "build": "pnpm --filter @my-plan/web build",
-    "lint": "pnpm --filter @my-plan/web lint",
+    "dev:api": "pnpm --filter @my-plan/api dev",
+    "build": "pnpm -r --if-present build",
+    "build:web": "pnpm --filter @my-plan/web build",
+    "build:api": "pnpm --filter @my-plan/api build",
+    "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck"
   }
