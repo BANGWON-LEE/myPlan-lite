@@ -56,14 +56,16 @@
 
 ## Workspace 개발 환경
 
-이 저장소는 pnpm workspace 기반 모노레포입니다. 현재 웹 애플리케이션은
-`apps/web`에 있으며, 후속 단계에서 `apps/api`와 공용 패키지를 추가합니다.
+이 저장소는 pnpm workspace 기반 모노레포입니다. 웹 애플리케이션은
+`apps/web`, NestJS API는 `apps/api`, 공용 API 계약은 `packages/contracts`에
+있습니다.
 
 ```text
 my-plan/
 ├── apps/
-│   └── web/
-├── packages/
+│   ├── web/
+│   └── api/
+├── packages/contracts/
 ├── pnpm-workspace.yaml
 └── pnpm-lock.yaml
 ```
@@ -72,22 +74,32 @@ Node.js 20과 Corepack을 사용합니다.
 
 ```bash
 corepack enable
-pnpm install
-pnpm dev:web
+pnpm install --frozen-lockfile
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+pnpm db:up
+pnpm db:generate
+pnpm db:migrate
+pnpm dev
 ```
 
-웹 환경변수는 `apps/web/.env.local`에 둡니다. 실제 값은 Git에 커밋하지
-않으며, 기존 루트 `.env`를 사용하는 개발자는 로컬에서 값만 옮겨야 합니다.
+웹 환경변수는 `apps/web/.env.local`, 로컬 DB 설정은 루트 `.env`, API 설정은
+`apps/api/.env`에 둡니다. 실제 값은 Git에 커밋하지 않습니다.
 
 주요 명령은 다음과 같습니다.
 
 ```bash
 pnpm dev:web
-pnpm --filter @my-plan/web test
-pnpm --filter @my-plan/web typecheck
-pnpm --filter @my-plan/web lint
-pnpm --filter @my-plan/web build
+pnpm dev:api
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
 ```
+
+자세한 설정과 DB/health 확인 절차는
+[`docs/development/local-development.md`](docs/development/local-development.md)를
+참고하세요.
 
 pnpm을 선택한 이유는 workspace 필터 실행, 하나의 lockfile, 콘텐츠 주소 기반
 저장소를 통한 중복 설치 감소, 선언하지 않은 의존성 접근을 줄이는 엄격한

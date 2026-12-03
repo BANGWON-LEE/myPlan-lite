@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import PlanMain from '@/features/plan/components/PlanMain'
 import { Navigation } from 'lucide-react'
 import PwaInstallNotice from '@/features/platform/pwa/PwaInstallNotice'
+import InlineSocialLogin from '@/features/auth/components/InlineSocialLogin'
 
 export const metadata: Metadata = {
   title: '마이 플랜 | 목적에 맞는 최적 루트',
@@ -49,6 +50,7 @@ export default function Home() {
           <h1 className="text-3xl font-bold text-gray-900 mb-2">마이 플랜</h1>
           <p className="text-gray-600">목적에 맞는 최적 루트를 1초 만에</p>
         </header>
+        <InlineSocialLogin />
         <section aria-label="루트 추천">
           <PlanMain />
         </section>

@@ -18,6 +18,13 @@
     "build": "pnpm -r --if-present build",
     "build:web": "pnpm --filter @my-plan/web build",
     "build:api": "pnpm --filter @my-plan/api build",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:generate": "pnpm --filter @my-plan/api db:generate",
+    "db:migrate": "pnpm --filter @my-plan/api db:migrate",
+    "db:status": "pnpm --filter @my-plan/api db:status",
+    "db:studio": "pnpm --filter @my-plan/api db:studio",
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck"

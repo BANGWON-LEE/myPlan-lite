@@ -1,8 +1,13 @@
+import { existsSync } from 'node:fs'
+import { loadEnvFile } from 'node:process'
 import { RequestMethod, ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 
 async function bootstrap(): Promise<void> {
+  // The development server reads changes to .env when the API process restarts.
+  if (existsSync('.env')) loadEnvFile()
+
   const app = await NestFactory.create(AppModule)
 
   app.setGlobalPrefix('api', {
