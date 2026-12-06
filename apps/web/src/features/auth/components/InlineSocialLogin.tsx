@@ -108,11 +108,11 @@ export default function InlineSocialLogin() {
           aria-hidden="true"
         />
       </button> */}
-      {error && (
+      {/* {error && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {error}
         </p>
-      )}
+      )} */}
       {isExpanded && (
         <div
           id="social-login-options"
