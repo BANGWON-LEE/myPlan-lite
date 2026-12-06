@@ -9,7 +9,7 @@ const stayTimeByPurpose: Record<string, number> = {
   walk: 10, // 산책
   longWalk: 20, // 긴 산책
   shopping: 20, // 휴식
-  karaoke: 60, // 노래방
+  parking: 60, // 공영주차장
   toilet: 90, // 공중화장실
 }
 

@@ -22,13 +22,13 @@ export const useRoutePlaceIdxStore = create<RouteCategoryIdxState>(set => ({
   hospitalIdx: 0,
   pharmacyIdx: 0,
   shoppingIdx: 0,
-  karaokeIdx: 0,
+  parkingIdx: 0,
   toiletIdx: 0,
   setBankIdx: value => set({ bankIdx: value }),
   setHospitalIdx: value => set({ hospitalIdx: value }),
   setPharmacyIdx: value => set({ pharmacyIdx: value }),
   setShoppingIdx: value => set({ shoppingIdx: value }),
-  setKaraokeIdx: value => set({ karaokeIdx: value }),
+  setParkingIdx: value => set({ parkingIdx: value }),
   setToiletIdx: value => set({ toiletIdx: value }),
   initialIdx: () =>
     set({
@@ -36,7 +36,7 @@ export const useRoutePlaceIdxStore = create<RouteCategoryIdxState>(set => ({
       hospitalIdx: 0,
       pharmacyIdx: 0,
       shoppingIdx: 0,
-      karaokeIdx: 0,
+      parkingIdx: 0,
       toiletIdx: 0,
     }),
 }))

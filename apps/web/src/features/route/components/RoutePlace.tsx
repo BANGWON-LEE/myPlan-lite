@@ -7,25 +7,21 @@ import {
   addValueByCategory,
   filterApiData,
   formatResult,
-  formatStringToArray,
 } from '@/util/common/common'
 import { PURPOSE_TO_CATEGORY_KEY } from '@/data/constant'
 import { ArrowDown } from 'lucide-react'
-import { useSearchParams } from 'next/navigation'
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect } from 'react'
 import { usePlaceQuery } from '../api/api'
 import RoutePlaceList from './RoutePlaceList'
 
 export default function RoutePlace({
   position,
+  queryPurposes,
+  queryTime,
   routeList,
   setRouteList,
   routePlaceIndexes,
 }: RoutePlaceProps) {
-  const searchParams = useSearchParams()
-  const queryPurposes = searchParams?.get('purposes') ?? ''
-  const queryTime = searchParams?.get('time') ?? ''
-
   const isMapLoadReady = useMapReadyStore(state => state.isMapReady)
 
   const setIsMapLoadReady = useMapReadyStore(state => state.setIsMapReady)
@@ -36,11 +32,6 @@ export default function RoutePlace({
     queryTime,
   })
 
-  const purposesArr = useMemo(
-    () => formatStringToArray(queryPurposes).filter(Boolean),
-    [queryPurposes],
-  )
-
   const routeArr: {
     key: RouteCategoryKey
     list: TmapPoiItem[]
@@ -49,7 +40,7 @@ export default function RoutePlace({
     renderKey: string
   }[] = []
 
-  purposesArr.forEach((purpose, index) => {
+  queryPurposes.forEach((purpose, index) => {
     const categoryKey = PURPOSE_TO_CATEGORY_KEY[purpose]
     if (!categoryKey) return
 
@@ -73,24 +64,21 @@ export default function RoutePlace({
     if (!position) return
     if (placeList === undefined) return
 
-    console.log('렌더링')
-
-    const purposes = formatStringToArray(queryPurposes)
-    const filterApiArr = filterApiData(placeList)
-    const formatApiData = formatResult(purposes, filterApiArr)
+    const filterApiArr = filterApiData(placeList, queryPurposes)
+    const formatApiData = formatResult(queryPurposes, filterApiArr)
 
     const listArr: Record<RouteCategoryKey, TmapPoiItem[]> = {
       bank: [],
       hospital: [],
       pharmacy: [],
       shopping: [],
-      karaoke: [],
+      parking: [],
       toilet: [],
     }
 
     addValueByCategory(listArr, formatApiData)
     setRouteList(listArr)
-  }, [placeList, queryPurposes, setRouteList])
+  }, [placeList, position, queryPurposes, setRouteList])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

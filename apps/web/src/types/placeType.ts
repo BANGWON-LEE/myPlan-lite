@@ -80,6 +80,8 @@ export type PositionState = {
 }
 
 export type RoutePlaceProps = MapScriptProps & {
+  queryPurposes: string[]
+  queryTime: string
   routeList: Record<RouteCategoryKey, TmapPoiItem[]>
   setRouteList: React.Dispatch<
     React.SetStateAction<Record<RouteCategoryKey, TmapPoiItem[]>>
@@ -90,6 +92,6 @@ export type RoutePlaceProps = MapScriptProps & {
 
 export type PlaceArgType = {
   position: GeolocationPosition | null
-  queryPurposes: string
+  queryPurposes: string[]
   queryTime: string
 }

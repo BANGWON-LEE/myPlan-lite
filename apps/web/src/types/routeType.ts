@@ -37,7 +37,7 @@ export type RouteCategoryKey =
   | 'hospital'
   | 'pharmacy'
   | 'shopping'
-  | 'karaoke'
+  | 'parking'
   | 'toilet'
 
 export type RoutePoint = {
@@ -117,7 +117,6 @@ export type StoredPosition = {
 export type RouteMapProps = MapScriptProps & {
   routeList: Record<RouteCategoryKey, TmapPoiItem[]>
   selectedRoutePoints: RoutePoint[]
-  queryPurposes: string
 }
 
 export type WalkingApiType = {

@@ -1,5 +1,5 @@
-import { PlaceApiDataType, PlaceArgType } from '@/types/placeType'
-import { formatStringToArray } from '@/util/common/common'
+import { purposes } from '@/data/constant'
+import { PlaceArgType } from '@/types/placeType'
 import { useQuery } from '@tanstack/react-query'
 import { getMyRouteList } from '../containers/RouteMainContainer'
 import {
@@ -13,13 +13,19 @@ export function usePlaceQuery({
   queryPurposes,
   queryTime,
 }: PlaceArgType) {
-  return useQuery<PlaceApiDataType[]>({
+  return useQuery({
     queryKey: ['place', position, queryPurposes, queryTime],
-    queryFn: async () => {
-      const purposesArr = formatStringToArray(queryPurposes)
-      return getMyRouteList(position, purposesArr, queryTime)
+    queryFn: () => {
+      // 대표 ID마다 검색어 배열을 만들어 선택 순서대로 전달한다.
+      const keywordGroups = queryPurposes.map(purpose => {
+        const category = purposes.find(({ id }) =>
+          Array.isArray(id) ? id[0] === purpose : id === purpose,
+        )
+        return Array.isArray(category?.id) ? category.id : [purpose]
+      })
+      return getMyRouteList(position, keywordGroups, queryTime)
     },
-    enabled: !!position && formatStringToArray(queryPurposes).length > 0,
+    enabled: !!position && queryPurposes.length > 0,
     staleTime: 1000 * 60 * 5,
     placeholderData: prev => prev,
   })

@@ -1,5 +1,5 @@
 import { AVERAGE_WALKING_SPEED_METERS_PER_SECOND } from '@/data/constant'
-import { PlaceApiDataType, TmapPoiItem } from '@/types/placeType'
+import { TmapPoiItem } from '@/types/placeType'
 
 export function getHourTimeMinTimeFormat(distanceMeter: number): {
   hours: number
@@ -19,10 +19,10 @@ export function convertGetKm(meter: number): number {
   return Math.round(meter / 1000)
 }
 
-export function filterPlaceList(places: TmapPoiItem[]) {
+export function filterPlaceList(places: TmapPoiItem[], purpose?: string) {
   return places.filter(place => {
     return (
-      !place.name.includes('주차장') &&
+      (purpose === '공영주차장' || !place.name.includes('공영주차장')) &&
       !place.name.includes('정문') &&
       !place.name.includes('후문') &&
       (!place.name.includes('화장실') || !place.name.includes('은행')) &&
@@ -33,17 +33,12 @@ export function filterPlaceList(places: TmapPoiItem[]) {
 
 // 장소 데이터 중, 불필요한 데이터를 필터링 처리하는 함수
 export function filterApiData(
-  data: PlaceApiDataType[] | undefined,
+  placeGroups: TmapPoiItem[][],
+  purposes: string[],
 ): TmapPoiItem[][] {
-  if (data === undefined) return []
-  const placeNameArr = data.map(el => {
-    return el.data.searchPoiInfo.pois.poi
-  })
-
-  // 주차장 및 정문, 후문이 포함된 장소는 필터링 처리
-  const result = placeNameArr.map(filterPlaceList)
-
-  return result
+  return placeGroups.map((places, index) =>
+    filterPlaceList(places, purposes[index]),
+  )
 }
 
 export function formatResult(
@@ -80,8 +75,8 @@ export function addValueByCategory(
         return (listArr.pharmacy = placeArr[cateName])
       case '편의점':
         return (listArr.shopping = placeArr[cateName])
-      case '노래방':
-        return (listArr.karaoke = placeArr[cateName])
+      case '공영주차장':
+        return (listArr.parking = placeArr[cateName])
       case '공중화장실':
         return (listArr.toilet = placeArr[cateName])
       default:

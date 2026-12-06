@@ -14,17 +14,19 @@ export function usePurposeCardbtn() {
   }
 
   return {
-    purposes: purposes.map(({ id, icon, label, color }) => {
+    purposes: purposes.map(({ id: purposeIds, key, icon, label, color }) => {
+      const id = typeof purposeIds === 'string' ? purposeIds : purposeIds[0]
       const selectedIndex = selectedPurpose.indexOf(id)
 
       return {
+        key,
         selectedIndex,
         id,
         icon,
         label,
         color,
-        isActive: selectedPurpose.includes(id),
-        onClick: (id: string) => togglePurpose(id),
+        isActive: selectedIndex !== -1,
+        onClick: togglePurpose,
       }
     }),
     selectedPurpose,

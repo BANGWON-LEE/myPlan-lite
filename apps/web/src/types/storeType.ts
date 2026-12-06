@@ -11,14 +11,14 @@ export type RouteCategoryIdxState = {
   setHospitalIdx: (value: number) => void
   setPharmacyIdx: (value: number) => void
   setShoppingIdx: (value: number) => void
-  setKaraokeIdx: (value: number) => void
+  setParkingIdx: (value: number) => void
   setToiletIdx: (value: number) => void
   initialIdx: () => void
   bankIdx: number
   hospitalIdx: number
   pharmacyIdx: number
   shoppingIdx: number
-  karaokeIdx: number
+  parkingIdx: number
   toiletIdx: number
 }
 

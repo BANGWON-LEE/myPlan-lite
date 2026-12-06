@@ -21,8 +21,8 @@ export default function PlanMain() {
       <div className="mb-8">
         <SectionTitle className="mb-4">어떤 장소를 찾고 싶으세요?</SectionTitle>
         <div className="grid grid-cols-2 gap-4">
-          {purposes.map(purpose => (
-            <PurposeCard key={purpose.id} {...purpose} />
+          {purposes.map(({ key, ...purpose }) => (
+            <PurposeCard key={key} {...purpose} />
           ))}
         </div>
       </div>
@@ -43,9 +43,10 @@ export default function PlanMain() {
       </div>
 
       <Link
-        href={`/route?purposes=${selectedPurpose.join(
-          ',',
-        )}&time=${selectedTime}`}
+        href={{
+          pathname: '/route',
+          query: { purposes: selectedPurpose, time: selectedTime },
+        }}
       >
         <PrimaryButtonText disabled={selectedPurpose.length === 0}>
           장소 찾기

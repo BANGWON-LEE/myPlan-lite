@@ -2,7 +2,13 @@
 
 import { ChevronDown, LogIn } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { apiOrigin, getAccessToken, initializeWebSession, logOutWebSession, useWebSession } from '../webSession'
+import {
+  apiOrigin,
+  getAccessToken,
+  initializeWebSession,
+  logOutWebSession,
+  useWebSession,
+} from '../webSession'
 import { toggleLoginExpanded } from './inlineSocialLoginState'
 import Link from 'next/link'
 
@@ -77,14 +83,18 @@ export default function InlineSocialLogin() {
         >
           {isLoggingOut ? '로그아웃 중' : '로그아웃'}
         </button>
-        {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
       </section>
     )
   }
 
   return (
     <section className="mb-8 relative" aria-label="로그인">
-      <button
+      {/* <button
         type="button"
         aria-expanded={isExpanded}
         aria-controls="social-login-options"
@@ -97,8 +107,12 @@ export default function InlineSocialLogin() {
           className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
-      </button>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      </button> */}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       {isExpanded && (
         <div
           id="social-login-options"

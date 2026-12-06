@@ -23,17 +23,17 @@ export default function RouteCombined() {
     hospital: [],
     pharmacy: [],
     shopping: [],
-    karaoke: [],
+    parking: [],
     toilet: [],
   })
   const searchParams = useSearchParams()
-  const queryPurposes = searchParams?.get('purposes') ?? ''
+  const queryTime = searchParams?.get('time') ?? ''
 
   const bankIdx = useRoutePlaceIdxStore(state => state.bankIdx)
   const hospitalIdx = useRoutePlaceIdxStore(state => state.hospitalIdx)
   const pharmacyIdx = useRoutePlaceIdxStore(state => state.pharmacyIdx)
   const shoppingIdx = useRoutePlaceIdxStore(state => state.shoppingIdx)
-  const karaokeIdx = useRoutePlaceIdxStore(state => state.karaokeIdx)
+  const parkingIdx = useRoutePlaceIdxStore(state => state.parkingIdx)
   const toiletIdx = useRoutePlaceIdxStore(state => state.toiletIdx)
 
   const routePlaceIndexes = useMemo(
@@ -42,21 +42,25 @@ export default function RouteCombined() {
       hospital: hospitalIdx,
       pharmacy: pharmacyIdx,
       shopping: shoppingIdx,
-      karaoke: karaokeIdx,
+      parking: parkingIdx,
       // touristSpot: touristSpotIdx,
       toilet: toiletIdx,
     }),
-    [bankIdx, hospitalIdx, pharmacyIdx, shoppingIdx, karaokeIdx, toiletIdx],
+    [bankIdx, hospitalIdx, pharmacyIdx, shoppingIdx, parkingIdx, toiletIdx],
   )
 
-  const purposesArr = useMemo(
-    () => formatStringToArray(queryPurposes).filter(Boolean),
-    [queryPurposes],
+  const queryPurposes = useMemo(
+    () =>
+      // 기존 링크의 쉼표 구분 값도 배열로 읽는다.
+      (searchParams?.getAll('purposes') ?? [])
+        .flatMap(formatStringToArray)
+        .filter(Boolean),
+    [searchParams],
   )
 
   const selectedRoutePoints = useMemo(
-    () => getSelectedRoutePoints(purposesArr, routeList, routePlaceIndexes),
-    [purposesArr, routeList, routePlaceIndexes],
+    () => getSelectedRoutePoints(queryPurposes, routeList, routePlaceIndexes),
+    [queryPurposes, routeList, routePlaceIndexes],
   )
 
   return (
@@ -67,10 +71,11 @@ export default function RouteCombined() {
             position={position}
             selectedRoutePoints={selectedRoutePoints}
             routeList={routeList}
-            queryPurposes={queryPurposes}
           />
           <RoutePlace
             position={position}
+            queryPurposes={queryPurposes}
+            queryTime={queryTime}
             routeList={routeList}
             setRouteList={setRouteList}
             routePlaceIndexes={routePlaceIndexes}
