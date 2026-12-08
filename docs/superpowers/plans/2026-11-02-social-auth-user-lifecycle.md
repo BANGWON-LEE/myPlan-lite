@@ -8,8 +8,6 @@
 
 **Tech Stack:** NestJS 11, Next.js 16, TypeScript 5, Prisma, PostgreSQL 17, JOSE, Argon2id, Vitest, Supertest, React Testing Library
 
-**Spec:** `docs/superpowers/specs/2026-11-02-visit-records-platform-design.md`
-
 ## Global Constraints
 
 - This plan starts only after `docs/superpowers/plans/2026-11-02-pnpm-monorepo-foundation.md` is complete.
@@ -20,9 +18,9 @@
 - Do not return provider access/refresh tokens or application refresh tokens to the browser body, URL, log, or local storage.
 - Use a 15-minute application access token and a rotating 30-day refresh session.
 - Use `HttpOnly`, `Secure` in production, `SameSite=Lax`, and explicit cookie paths; verify allowed `Origin` on state-changing requests.
-- Publicly display private users only as `비공개 사용자`, with no nickname, profile image, or visit-place list.
-- On deletion, remove social identities, sessions, profile identifiers, consent records no longer legally required, and authored posts; later visit plans must anonymize retained aggregate visits.
-- Do not implement places, visits, rankings, posts, images, AWS infrastructure, or administrator UI in this plan.
+- Publicly display private users only as `비공개 사용자`, with no nickname or profile image.
+- On deletion, remove social identities, sessions, profile identifiers, consent records no longer legally required.
+- Do not implement images, AWS infrastructure, or administrator UI in this plan.
 
 ## Review Focus
 
@@ -352,7 +350,7 @@ Test confirmation mismatch, deletion of all sessions/social accounts/profile ide
 
 - [ ] **Step 2: Define the future-domain anonymization boundary**
 
-Create a port invoked inside the deletion transaction. For this plan its default adapter is a no-op because visits/posts do not exist yet; later plans must replace it to anonymize aggregate visits and delete authored posts without changing deletion orchestration.
+Create a port invoked inside the deletion transaction. Use a no-op default adapter until other domain data needs anonymization.
 
 - [ ] **Step 3: Implement transactional deletion**
 
@@ -458,7 +456,7 @@ Record access/refresh lifetimes, rotation and reuse response, logout behavior, s
 
 - [ ] **Step 3: Document privacy and deletion behavior**
 
-Record public/private projection, `비공개 사용자` behavior, explicit linking, no email auto-merge, deletion confirmation, immediate session revocation, and the anonymization port that later visit/post plans must implement.
+Record public/private projection, `비공개 사용자` behavior, explicit linking, no email auto-merge, deletion confirmation, immediate session revocation, and the domain anonymization port.
 
 - [ ] **Step 4: Run automated quality gates**
 

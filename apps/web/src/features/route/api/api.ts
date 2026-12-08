@@ -5,7 +5,7 @@ import { getMyRouteList } from '../containers/RouteMainContainer'
 import {
   RoutePoint,
   tmapWalkingRouteResponseType,
-  WalkQueryType,
+  WalkDrawArgType,
 } from '@/types/routeType'
 
 export function usePlaceQuery({
@@ -67,19 +67,14 @@ async function getWalkingPathArr(
 export function useWalkQuery({
   selectedRoutePoints,
   getStartPosition,
-  routeList,
-  isStartPositionChanged,
-}: WalkQueryType) {
-  const enabledResult =
-    Object.values(routeList).some(list => list.length > 1) ||
-    isStartPositionChanged
+}: WalkDrawArgType) {
 
   return useQuery<tmapWalkingRouteResponseType>({
     queryKey: ['walk', selectedRoutePoints, getStartPosition],
     queryFn: async () => {
       return getWalkingArr(getStartPosition, selectedRoutePoints)
     },
-    enabled: enabledResult,
+    enabled: selectedRoutePoints.length > 0,
     staleTime: 1000 * 60 * 5,
     placeholderData: prev => prev,
   })

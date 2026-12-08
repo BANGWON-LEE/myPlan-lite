@@ -1,4 +1,4 @@
-import { MapScriptProps, TmapPoiItem, TmapPoiResponse } from '@/types/placeType'
+import { MapScriptProps, TmapPoiResponse } from '@/types/placeType'
 
 export type TmapCoordinate = [number, number]
 
@@ -115,7 +115,6 @@ export type StoredPosition = {
 }
 
 export type RouteMapProps = MapScriptProps & {
-  routeList: Record<RouteCategoryKey, TmapPoiItem[]>
   selectedRoutePoints: RoutePoint[]
 }
 
@@ -134,11 +133,6 @@ export type WalkApiResType = {
   polylines: naver.maps.Polyline[]
   markers: naver.maps.Marker[]
 }
-export interface WalkQueryType extends WalkDrawArgType {
-  routeList: Record<RouteCategoryKey, TmapPoiItem[]>
-  isStartPositionChanged: boolean
-}
-
 export interface WalkArgType extends WalkDrawArgType {
   map: naver.maps.Map
 }

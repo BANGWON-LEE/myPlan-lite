@@ -82,3 +82,9 @@ Google redirects back to the home page. The browser exchanges a short-lived
 HttpOnly cookie for an access token kept in memory. Reload the home page to
 confirm that the refresh cookie restores the session. Select **로그아웃** to
 revoke the session and remove its cookie.
+
+## 카카오톡 루트 공유
+
+웹의 로컬 환경은 `apps/web/.env.local`에, 배포 환경은 웹 프로젝트의 환경 변수에 `NEXT_PUBLIC_KAKAO_JS_KEY`를 설정한다. 카카오디벨로퍼스 앱의 JavaScript 키를 사용한다. 환경 변수를 설정한 뒤 개발 서버를 다시 시작하거나 웹을 다시 배포한다.
+
+카카오디벨로퍼스 앱의 JavaScript SDK 도메인에 공유 버튼을 실행하는 웹 주소를 등록하고, 제품 링크 관리의 웹 도메인에도 공유 링크가 열리는 주소를 등록한다. 실제 카카오톡에서 루트를 열어볼 때는 받는 기기에서도 접속할 수 있는 배포 주소를 사용한다.

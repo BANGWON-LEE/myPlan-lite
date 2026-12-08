@@ -8,8 +8,6 @@
 
 **Tech Stack:** Node.js 20, pnpm 10, Next.js 16, React 19, NestJS 11, TypeScript 5, Vitest 4, Prisma, PostgreSQL 17, Docker Compose
 
-**Spec:** `docs/superpowers/specs/2026-11-02-visit-records-platform-design.md`
-
 ## Global Constraints
 
 - Keep existing Naver Maps and TMAP behavior unchanged during the repository move.
@@ -18,7 +16,7 @@
 - Keep `apps/web`, `apps/api`, and `packages/contracts` independently lintable, testable, and buildable through `pnpm --filter`.
 - Run Next.js on `localhost:3000`, NestJS on `localhost:4000`, and PostgreSQL on `localhost:5432` in local development.
 - Run only PostgreSQL in Docker during normal local development.
-- Do not add authentication, visit, ranking, post, Redis, S3, or AWS implementation in this plan.
+- Do not add authentication, Redis, S3, or AWS implementation in this plan.
 - Preserve all existing user changes and do not rewrite unrelated files while moving the application.
 
 ## Review Focus
@@ -73,8 +71,8 @@ Document the date, commit SHA, dirty files, runtime versions, all three commands
 - [ ] **Step 6: Commit**
 
 ```bash
-git add docs/development/monorepo-migration-baseline.md docs/superpowers/specs/2026-11-02-visit-records-platform-design.md docs/superpowers/plans/2026-11-02-pnpm-monorepo-foundation.md
-git commit -m "docs: define visit platform and monorepo migration"
+git add docs/development/monorepo-migration-baseline.md docs/superpowers/plans/2026-11-02-pnpm-monorepo-foundation.md
+git commit -m "docs: define monorepo migration"
 ```
 
 ### Task 2: Convert the Existing Next.js App to a pnpm Workspace
@@ -405,8 +403,4 @@ git commit -m "docs: add pnpm monorepo development workflow"
 After this foundation is merged and verified, create separate implementation plans in this order:
 
 1. Social authentication and user privacy lifecycle
-2. TMAP search proxy and unified place identity
-3. GPS visit verification and daily uniqueness
-4. Cumulative rankings and user statistics
-5. Current-owner posts, verified visit records, and moderation
-6. AWS Lightsail/RDS deployment and operations
+2. AWS Lightsail/RDS deployment and operations

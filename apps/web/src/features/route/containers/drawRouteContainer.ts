@@ -142,9 +142,11 @@ export function getSelectedRoutePoints(
       const selectedIndex = routePlaceIndexes[categoryKey] ?? 0
       const selectedPlace = routeList[categoryKey]?.[selectedIndex]
 
-      return selectedPlace ? getRoutePointFromPlace(selectedPlace) : null
+      return selectedPlace
+        ? { ...getRoutePointFromPlace(selectedPlace), category: categoryKey }
+        : null
     })
-    .filter((point): point is RoutePoint => point !== null)
+    .filter(point => point !== null)
 }
 
 // 현재 위치를 시작점으로 지도와 출발 마커를 만든 뒤,

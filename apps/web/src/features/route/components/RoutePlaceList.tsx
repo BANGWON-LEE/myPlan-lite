@@ -4,8 +4,8 @@ import { RoutePlaceBtn } from '@/features/ui/RoutePlaceBtn/RoutePlaceBtn'
 import { useRoutePlaceBtn } from '@/features/ui/RoutePlaceBtn/RoutePlaceBtn.logic'
 import { StatLabel } from '@/share/components/Text'
 import { placeType } from '@/types/placeType'
-import { getHourTimeMinTimeFormat } from '@/util/common/common'
-import { Clock, MapPin, Phone } from 'lucide-react'
+import RoutePlaceCardDetails from './RoutePlaceCardDetails'
+import { RoutePlaceCardHeading } from './RoutePlaceCard'
 
 export default function RoutePlaceList(props: {
   index: number
@@ -18,24 +18,7 @@ export default function RoutePlaceList(props: {
 
   const routePlaceBtn = useRoutePlaceBtn(index, place, isDisabled)
 
-  const cardNum = (index + 1).toString().padStart(2, '0') // 1 -> "01", 2 -> "02", ..., 10 -> "10"
-
-  function convertRadiusToMeter(radius?: string | number) {
-    if (!radius) return 0
-
-    return Math.round(Number(radius) * 1000)
-  }
-
-  const formatRadius = convertRadiusToMeter(place.list?.radius)
-
-  const time =
-    getHourTimeMinTimeFormat(Number(formatRadius)).hours > 0
-      ? `${getHourTimeMinTimeFormat(
-          Number(formatRadius),
-        ).hours.toString()}시간 ${getHourTimeMinTimeFormat(
-          Number(formatRadius),
-        ).minutes.toString()}분`
-      : `${getHourTimeMinTimeFormat(Number(formatRadius)).minutes.toString()}분`
+  const distanceMeters = Math.round(Number(place.list?.radius || 0) * 1000)
 
   return (
     <RoutePlaceBtn {...routePlaceBtn}>
@@ -47,36 +30,18 @@ export default function RoutePlaceList(props: {
                 {routeArrSize <= routePlaceIdxList &&
                   '더 이상 추천할 장소가 없습니다'}
               </span>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-sm font-semibold text-indigo-600">
-                  #{cardNum}
-                </span>
-                <h3 className="font-bold text-gray-900">{place.list?.name}</h3>
-              </div>
+              <RoutePlaceCardHeading index={index}>
+                {place.list?.name}
+              </RoutePlaceCardHeading>
               {/* StatLabel 컴포넌트 사용 */}
               <StatLabel>{place.list?.middleBizName}</StatLabel>
             </div>
           </div>
-          <div className="grid items-center gap-3 text-sm text-gray-600">
-            <div className="flex items-center gap-1">
-              <Phone className="w-4 h-4 text-amber-400 fill-amber-400" />
-              <span>{place.list?.telNo}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <MapPin className="w-4 h-4" />
-              <span>
-                {place.list?.newAddressList.newAddress[0].fullAddressRoad}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <MapPin className="w-4 h-4 text-indigo-500" />
-              <span>도보 거리 {formatRadius.toLocaleString()}m</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Clock className="w-4 h-4" />
-              <span>{time}</span>
-            </div>
-          </div>
+          <RoutePlaceCardDetails
+            phone={place.list?.telNo}
+            address={place.list?.newAddressList?.newAddress?.[0]?.fullAddressRoad}
+            distanceMeters={distanceMeters}
+          />
         </div>
       </div>
     </RoutePlaceBtn>

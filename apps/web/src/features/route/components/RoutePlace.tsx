@@ -9,7 +9,7 @@ import {
   formatResult,
 } from '@/util/common/common'
 import { PURPOSE_TO_CATEGORY_KEY } from '@/data/constant'
-import { ArrowDown } from 'lucide-react'
+import { RoutePlaceArrow, RoutePlaceCard } from './RoutePlaceCard'
 import React, { useEffect } from 'react'
 import { usePlaceQuery } from '../api/api'
 import RoutePlaceList from './RoutePlaceList'
@@ -109,12 +109,11 @@ export default function RoutePlace({
                 {place.list.map((item: TmapPoiItem, idx: number) => (
                   <div
                     key={`${place.key}-${idx}`}
-                    className="mb-2 w-full flex-shrink-0  items-center justify-center"
+                    className="mb-2 w-full flex-shrink-0 pr-4  items-center justify-center"
                   >
-                    <div
-                      className={`bg-white h-full mr-4 rounded-2xl overflow-hidden shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer flex ${
-                        place.routeArrSize <= place.currentIdx && 'bg-slate-300'
-                      }`}
+                    <RoutePlaceCard
+                      selectable
+                      unavailable={place.routeArrSize <= place.currentIdx}
                     >
                       <RoutePlaceList
                         index={idx}
@@ -123,17 +122,11 @@ export default function RoutePlace({
                         routeArrSize={place.routeArrSize}
                         routePlaceIdxList={place.currentIdx}
                       />
-                    </div>
+                    </RoutePlaceCard>
                   </div>
                 ))}
               </section>
-              {index < routeArr.length - 1 && (
-                <div className="flex justify-center py-1" aria-hidden="true">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 shadow-sm">
-                    <ArrowDown className="h-5 w-5" />
-                  </div>
-                </div>
-              )}
+              {index < routeArr.length - 1 && <RoutePlaceArrow />}
             </React.Fragment>
           ))}
         </div>

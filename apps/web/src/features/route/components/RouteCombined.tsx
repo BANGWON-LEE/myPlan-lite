@@ -1,15 +1,18 @@
 'use client'
 
 import RoutePlace from './RoutePlace'
+import RouteHeader from './RouteHeader'
 import React, { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import RoutePermissionGate from './RoutePermissionGate'
 import { TmapPoiItem } from '@/types/placeType'
 import { useRoutePlaceIdxStore } from '@/stores/useRouteStore'
 import { getSelectedRoutePoints } from '../containers/drawRouteContainer'
-import { RouteCategoryKey } from '@/types/routeType'
+import { RouteCategoryKey, RoutePoint } from '@/types/routeType'
 import { useSearchParams } from 'next/navigation'
 import { formatStringToArray } from '@/util/common/common'
+
+import type { SharedRouteGeometry } from '../share/sharedRoute'
 
 const RouteMap = dynamic(() => import('./RouteMap'), {
   ssr: false,
@@ -26,6 +29,10 @@ export default function RouteCombined() {
     parking: [],
     toilet: [],
   })
+  const [shareSnapshot, setShareSnapshot] = useState<{
+    points: RoutePoint[]
+    geometry: SharedRouteGeometry
+  } | null>(null)
   const searchParams = useSearchParams()
   const queryTime = searchParams?.get('time') ?? ''
 
@@ -64,25 +71,35 @@ export default function RouteCombined() {
   )
 
   return (
-    <RoutePermissionGate>
-      {position => (
-        <div className="relative w-full">
-          <RouteMap
-            position={position}
-            selectedRoutePoints={selectedRoutePoints}
-            routeList={routeList}
-          />
-          <RoutePlace
-            position={position}
-            queryPurposes={queryPurposes}
-            queryTime={queryTime}
-            routeList={routeList}
-            setRouteList={setRouteList}
-            routePlaceIndexes={routePlaceIndexes}
-            selectedRoutePoints={selectedRoutePoints}
-          />
-        </div>
-      )}
-    </RoutePermissionGate>
+    <>
+      <RouteHeader
+        sharePoints={selectedRoutePoints}
+        shareGeometry={
+          shareSnapshot?.points === selectedRoutePoints
+            ? shareSnapshot.geometry
+            : undefined
+        }
+      />
+      <RoutePermissionGate>
+        {position => (
+          <div className="relative w-full">
+            <RouteMap
+              position={position}
+              selectedRoutePoints={selectedRoutePoints}
+              onShareGeometry={setShareSnapshot}
+            />
+            <RoutePlace
+              position={position}
+              queryPurposes={queryPurposes}
+              queryTime={queryTime}
+              routeList={routeList}
+              setRouteList={setRouteList}
+              routePlaceIndexes={routePlaceIndexes}
+              selectedRoutePoints={selectedRoutePoints}
+            />
+          </div>
+        )}
+      </RoutePermissionGate>
+    </>
   )
 }

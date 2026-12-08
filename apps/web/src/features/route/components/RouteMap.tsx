@@ -8,7 +8,7 @@ import {
   LocationSample,
 } from '@/util/location/calibration'
 import { savePositionToStorage } from '@/util/storage/positionStorage'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import LoadingSpin from './LoadingSpin'
 import {
   drawPolyline,
@@ -17,12 +17,20 @@ import {
   getOrderedRouteColor,
 } from '../containers/drawRouteContainer'
 import { useWalkQuery } from '../api/api'
+import type { SharedRouteGeometry } from '../share/sharedRoute'
+
+type RouteMapWithShareProps = RouteMapProps & {
+  onShareGeometry: (snapshot: {
+    points: RoutePoint[]
+    geometry: SharedRouteGeometry
+  } | null) => void
+}
 
 export default function RouteMap({
-  routeList,
   position, // 상위 컴포넌트에서 가져오는 현재 위치 좌표
   selectedRoutePoints,
-}: RouteMapProps) {
+  onShareGeometry,
+}: RouteMapWithShareProps) {
   useEffect(() => {
     if (!position) return
     savePositionToStorage(position)
@@ -99,35 +107,52 @@ export default function RouteMap({
   const placePolyPathRef = useRef<naver.maps.Polyline[] | undefined | null>([])
   const placePolyMarkersRef = useRef<naver.maps.Marker[] | undefined | null>([])
 
-  const getStartPosition = {
-    x: position.coords.longitude,
-    y: position.coords.latitude,
-    name: '현재 위치',
-  }
+  // 화면에 표시된 도보 경로를 계산할 때 사용한 출발 좌표를 공유한다.
+  const getStartPosition = useMemo(
+    () => ({
+      x: position.coords.longitude,
+      y: position.coords.latitude,
+      name: '현재 위치',
+    }),
+    [position.coords.longitude, position.coords.latitude],
+  )
 
-  const prevStartPositionRef = useRef<RoutePoint | null>(null)
-
-  const isStartPositionChanged =
-    prevStartPositionRef.current === null
-      ? false
-      : prevStartPositionRef.current.x !== getStartPosition.x ||
-        prevStartPositionRef.current.y !== getStartPosition.y
-
-  const { data: walkingPath } = useWalkQuery({
+  const { data: walkingPath, isPlaceholderData } = useWalkQuery({
     selectedRoutePoints,
     getStartPosition,
-    routeList,
-    isStartPositionChanged,
   })
+
+  useEffect(() => {
+    // 새 장소를 조회하는 동안 이전 결과가 남을 수 있으므로 현재 출발점과 장소에 해당하는 경로만 공유한다.
+    const paths = walkingPath?.path
+    if (
+      isPlaceholderData ||
+      !paths ||
+      paths.length !== selectedRoutePoints.length ||
+      !paths.every(path => Array.isArray(path) && path.length >= 2)
+    ) {
+      onShareGeometry(null)
+      return
+    }
+
+    onShareGeometry({
+      points: selectedRoutePoints,
+      geometry: { start: getStartPosition, paths },
+    })
+    return () => onShareGeometry(null)
+  }, [
+    getStartPosition,
+    isPlaceholderData,
+    onShareGeometry,
+    selectedRoutePoints,
+    walkingPath,
+  ])
 
   async function drawRouteByPoints({
     map,
     selectedRoutePoints,
-    getStartPosition,
   }: WalkArgType) {
-    if (walkingPath === undefined) return
-
-    let currentPoint = getStartPosition
+    if (isPlaceholderData || walkingPath === undefined) return
 
     const polylineArr = [] as naver.maps.Polyline[]
     const lineMarkersArr = [] as naver.maps.Marker[]
@@ -147,7 +172,6 @@ export default function RouteMap({
         index + 1,
       )
       lineMarkersArr.push(marker)
-      currentPoint = goalPoint
     }
 
     return { polylines: polylineArr, markers: lineMarkersArr }
@@ -195,8 +219,6 @@ export default function RouteMap({
             getStartPosition,
           })
 
-          prevStartPositionRef.current = getStartPosition
-
           placePolyPathRef.current = polyline?.polylines
           placePolyMarkersRef.current = polyline?.markers
         }
@@ -215,7 +237,7 @@ export default function RouteMap({
         placeMarkersRef.current = null
       }
     }
-  }, [map, position, selectedRoutePoints, isMapLoadReady, getStartPosition])
+  }, [map, position, selectedRoutePoints, isMapLoadReady, getStartPosition, walkingPath, isPlaceholderData])
 
   return (
     <>

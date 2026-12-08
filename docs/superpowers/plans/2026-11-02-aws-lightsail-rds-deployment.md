@@ -8,8 +8,6 @@
 
 **Tech Stack:** AWS Lightsail Container Service, Amazon RDS for PostgreSQL, default VPC peering, Lightsail DNS/TLS, GitHub Actions OIDC, Docker BuildKit, Prisma migrations, AWS CLI, Vercel
 
-**Spec:** `docs/superpowers/specs/2026-11-02-visit-records-platform-design.md`
-
 ## Global Constraints
 
 - Execute this plan only after all local feature plans pass their complete quality gates.
@@ -257,7 +255,7 @@ Execute `prisma migrate deploy` once using the migration role from an approved n
 
 - [ ] **Step 5: Deploy and health-gate the candidate**
 
-Push/deploy the commit-tagged image, wait for service readiness, run liveness/readiness, CORS, authentication-cookie, public place, and non-mutating API smoke tests. Never create production visits/posts as generic smoke data.
+Push/deploy the commit-tagged image, wait for service readiness, run liveness/readiness, CORS, authentication-cookie, and non-mutating API smoke tests.
 
 - [ ] **Step 6: Implement rollback**
 
@@ -375,7 +373,7 @@ git commit -m "ops: document production web and OAuth integration"
 
 - [ ] **Step 1: Complete a production-like staging rehearsal**
 
-Use isolated data/resources or a temporary deployment to run migrations, deployment, smoke/E2E flows, owner transitions, visit concurrency, community moderation, backup, and rollback. Do not copy real production personal data into staging.
+Use isolated data/resources or a temporary deployment to run migrations, deployment, smoke/E2E flows, backup, and rollback. Do not copy real production personal data into staging.
 
 - [ ] **Step 2: Define go/no-go checks**
 
@@ -383,7 +381,7 @@ Require passing quality gates, healthy DB/API, validated backups, monitored endp
 
 - [ ] **Step 3: Execute low-traffic cutover**
 
-Lower DNS TTL in advance if applicable, deploy the approved commit, apply only approved migrations, switch production API URL/domain, monitor health/errors/DB connections/login/visit latency, and keep the prior image and DB snapshot available.
+Lower DNS TTL in advance if applicable, deploy the approved commit, apply only approved migrations, switch production API URL/domain, monitor health/errors/DB connections/login latency, and keep the prior image and DB snapshot available.
 
 - [ ] **Step 4: Perform rollback drill after successful deployment**
 
