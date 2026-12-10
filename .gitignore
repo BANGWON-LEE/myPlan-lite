@@ -24,6 +24,7 @@ apps/web/public/workbox-*.js
 # production
 /build
 /apps/*/dist/
+/apps/toss/*.ait
 
 # misc
 .DS_Store

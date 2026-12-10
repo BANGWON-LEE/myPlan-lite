@@ -1,3 +1,4 @@
+import { handleTossCors } from '@/util/common/tossCors'
 import { setResListCnt } from '@/util/route/RouteFunctions'
 import axios from 'axios'
 import { NextApiRequest, NextApiResponse } from 'next'
@@ -6,6 +7,8 @@ export default async function getSearchLoc(
   req: NextApiRequest,
   res: NextApiResponse,
 ) {
+  if (handleTossCors(req, res, 'GET')) return
+
   const { latitude, longitude, purpose, time } = req.query
 
   const headers = { appkey: process.env.TMAP_APP_KEY }

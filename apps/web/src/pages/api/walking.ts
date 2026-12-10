@@ -1,3 +1,4 @@
+import { handleTossCors } from '@/util/common/tossCors'
 import { TmapCoordinate, walkDataType, WalkingApiType } from '@/types/routeType'
 import { tMapFormatSpreadPath } from '@/util/route/RouteFunctions'
 import axios from 'axios'
@@ -7,6 +8,8 @@ export default async function getPathWalking(
   req: NextApiRequest,
   res: NextApiResponse,
 ) {
+  if (handleTossCors(req, res, 'POST')) return
+
   const headers = { appkey: process.env.TMAP_APP_KEY }
 
   const requestData = req.body
