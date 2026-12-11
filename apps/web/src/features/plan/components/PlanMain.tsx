@@ -9,7 +9,7 @@ import StartPlaceSearch from './StartPlaceSearch'
 import RouteSearchControls from './RouteSearchControls'
 
 export default function PlanMain() {
-  const [useCurrentLocation, setUseCurrentLocation] = useState(true)
+  const [useCurrentLocation, setUseCurrentLocation] = useState(false)
   const { selectedPurpose, purposes } = usePurposeCardbtn()
 
   const time = useTimeCardBtn()
