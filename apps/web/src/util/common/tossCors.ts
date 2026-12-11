@@ -5,7 +5,7 @@ export function handleTossCors(
   res: NextApiResponse,
   method: 'GET' | 'POST',
 ) {
-  const origin = req.headers.origin
+  const origin = req.headers?.origin
   const allowedOrigins = process.env.TOSS_WEBVIEW_ORIGINS?.split(',').map(value => value.trim()) ?? []
   res.setHeader('Vary', 'Origin')
   if (origin && allowedOrigins.includes(origin)) {

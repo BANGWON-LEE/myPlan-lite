@@ -1,57 +1,52 @@
 'use client'
-import React from 'react'
+import React, { useState } from 'react'
 
 import { SectionTitle } from '@/share/components/Text'
-import { PrimaryButtonText } from '@/share/components/Button'
-import Link from 'next/link'
 import { usePurposeCardbtn } from '../../ui/PurposeCard/PurposeCard.logic'
 import PurposeCard from '../../ui/PurposeCard/PurposeCard'
 import { useTimeCardBtn } from '../../ui/TimeCard/TimeCard.logic'
-import { TimeCard } from '../../ui/TimeCard/TimeCard'
+import StartPlaceSearch from './StartPlaceSearch'
+import RouteSearchControls from './RouteSearchControls'
 
 export default function PlanMain() {
-  const purposeCardBtn = usePurposeCardbtn()
-  const { selectedPurpose } = purposeCardBtn
-  const { purposes } = purposeCardBtn
+  const [useCurrentLocation, setUseCurrentLocation] = useState(true)
+  const { selectedPurpose, purposes } = usePurposeCardbtn()
 
-  const { timeOptionsArr, selectedTime, onClick } = useTimeCardBtn()
+  const time = useTimeCardBtn()
 
   return (
     <React.Fragment>
-      <div className="mb-8">
-        <SectionTitle className="mb-4">어떤 장소를 찾고 싶으세요?</SectionTitle>
-        <div className="grid grid-cols-2 gap-4">
-          {purposes.map(({ key, ...purpose }) => (
-            <PurposeCard key={key} {...purpose} />
-          ))}
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <SectionTitle>어떤 장소를 찾고 싶으세요?</SectionTitle>
+        <button
+          type="button"
+          role="switch"
+          aria-label="현재 위치를 출발지로 사용"
+          aria-checked={useCurrentLocation}
+          onClick={() => setUseCurrentLocation(current => !current)}
+          className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-800"
+        >
+          {useCurrentLocation ? '장소 검색 기반' : '현재 위치 기반'}
+          <span
+            aria-hidden="true"
+            className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 ${useCurrentLocation ? 'justify-end bg-indigo-600' : 'justify-start bg-gray-400'}`}
+          >
+            <span className="h-4 w-4 rounded-full bg-white" />
+          </span>
+        </button>
       </div>
-      <div className="mb-8">
-        <SectionTitle className="mb-4">
-          몇 분 거리까지의 장소를 원하시나요?
-        </SectionTitle>
-        <div className="flex gap-3">
-          {timeOptionsArr.map(li => (
-            <TimeCard
-              key={li.time}
-              time={li.time}
-              isActive={selectedTime === li.radius}
-              onClick={() => onClick(li.radius)}
-            />
-          ))}
-        </div>
-      </div>
-
-      <Link
-        href={{
-          pathname: '/route',
-          query: { purposes: selectedPurpose, time: selectedTime },
-        }}
-      >
-        <PrimaryButtonText disabled={selectedPurpose.length === 0}>
-          장소 찾기
-        </PrimaryButtonText>
-      </Link>
+      {useCurrentLocation ? (
+        <StartPlaceSearch time={time} />
+      ) : (
+        <>
+          <div className="mb-8 grid grid-cols-2 gap-4">
+            {purposes.map(({ key, ...purpose }) => (
+              <PurposeCard key={key} {...purpose} />
+            ))}
+          </div>
+          <RouteSearchControls time={time} purposes={selectedPurpose} />
+        </>
+      )}
     </React.Fragment>
   )
 }

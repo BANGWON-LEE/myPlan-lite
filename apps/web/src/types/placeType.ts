@@ -1,6 +1,14 @@
 import { AxiosHeaders, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { RouteCategoryKey, RoutePoint } from './routeType'
 
+export type PlaceSearchResult = {
+  id: string
+  name: string
+  address: string
+  latitude: number
+  longitude: number
+}
+
 export type placeType = {
   name: string
   middleBizName: string
@@ -70,7 +78,7 @@ export type PositionType = {
 // }
 
 export type MapScriptProps = {
-  position: GeolocationPosition
+  position: PositionType
 }
 
 export type PositionState = {
@@ -82,7 +90,6 @@ export type PositionState = {
 export type RoutePlaceProps = MapScriptProps & {
   queryPurposes: string[]
   queryTime: string
-  routeList: Record<RouteCategoryKey, TmapPoiItem[]>
   setRouteList: React.Dispatch<
     React.SetStateAction<Record<RouteCategoryKey, TmapPoiItem[]>>
   >
@@ -91,7 +98,7 @@ export type RoutePlaceProps = MapScriptProps & {
 }
 
 export type PlaceArgType = {
-  position: GeolocationPosition | null
+  position: PositionType | null
   queryPurposes: string[]
   queryTime: string
 }

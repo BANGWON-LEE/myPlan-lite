@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react'
+import { Copy, Share2 } from 'lucide-react'
 import type { Ref } from 'react'
 import KakaoRouteShareButton from './KakaoRouteShareButton'
 
@@ -8,12 +8,14 @@ export default function RouteShareDialog({
   feedback,
   onCopy,
   onFeedback,
+  onPlatformShare,
 }: {
   dialogRef: Ref<HTMLDialogElement>
   url: string
   feedback: string
   onCopy: () => void
   onFeedback: (message: string) => void
+  onPlatformShare?: () => void
 }) {
   return (
     <dialog
@@ -39,7 +41,13 @@ export default function RouteShareDialog({
         <Copy size={16} aria-hidden="true" />
         링크 복사
       </button>
-      <KakaoRouteShareButton url={url} onFeedback={onFeedback} />
+      {onPlatformShare ? (
+        <button type="button" disabled={!url} onClick={onPlatformShare}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 disabled:opacity-50">
+          <Share2 size={16} aria-hidden="true" />
+          경로 공유
+        </button>
+      ) : <KakaoRouteShareButton url={url} onFeedback={onFeedback} />}
       <p role="status" className="mt-2 text-sm text-gray-700">{feedback}</p>
       {/* 링크를 직접 복사할 수 있도록 입력란에 포커스가 오면 주소 전체를 선택한다. */}
       {url && (

@@ -39,7 +39,8 @@ export type RouteCategoryKey =
   | 'shopping'
   | 'parking'
   | 'toilet'
-
+  | 'restaurant'
+  | 'cafe'
 export type RoutePoint = {
   x: number
   y: number
@@ -114,7 +115,8 @@ export type StoredPosition = {
   timestamp: number
 }
 
-export type RouteMapProps = MapScriptProps & {
+export type RouteMapProps = {
+  position: MapScriptProps['position'] | GeolocationPosition
   selectedRoutePoints: RoutePoint[]
 }
 

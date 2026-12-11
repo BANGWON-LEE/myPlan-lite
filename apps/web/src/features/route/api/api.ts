@@ -8,6 +8,8 @@ import {
   WalkDrawArgType,
 } from '@/types/routeType'
 
+const apiOrigin = process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''
+
 export function usePlaceQuery({
   position,
   queryPurposes,
@@ -23,7 +25,7 @@ export function usePlaceQuery({
         )
         return Array.isArray(category?.id) ? category.id : [purpose]
       })
-      return getMyRouteList(position, keywordGroups, queryTime)
+      return getMyRouteList(position, keywordGroups, queryTime, apiOrigin)
     },
     enabled: !!position && queryPurposes.length > 0,
     staleTime: 1000 * 60 * 5,
@@ -43,7 +45,7 @@ async function getWalkingPathArr(
   currentPoint: RoutePoint,
   selectedRoutePoints: RoutePoint[],
 ) {
-  const response = await fetch('/api/walking', {
+  const response = await fetch(`${apiOrigin}/api/walking`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

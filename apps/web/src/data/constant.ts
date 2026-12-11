@@ -25,7 +25,8 @@ export const PURPOSE_TO_CATEGORY_KEY: Record<string, RouteCategoryKey> = {
   약국: 'pharmacy',
   편의점: 'shopping',
   공영주차장: 'parking',
-  // 관광지: 'touristSpot',
+  식당: 'restaurant',
+  카페: 'cafe',
   공중화장실: 'toilet',
 }
 
@@ -116,5 +117,19 @@ export const purposes = [
     icon: Toilet,
     label: '공중화장실',
     color: 'bg-orange-500',
+  },
+  {
+    id: ['식당'],
+    key: 'restaurant',
+    icon: Music4,
+    label: '식당',
+    color: 'bg-red-500',
+  },
+  {
+    id: ['카페'],
+    key: 'cafe',
+    icon: Music4,
+    label: '카페',
+    color: 'bg-yellow-500',
   },
 ]

@@ -8,7 +8,8 @@ import {
   LocationSample,
 } from '@/util/location/calibration'
 import { savePositionToStorage } from '@/util/storage/positionStorage'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { RoutePlatformContext } from '@/features/platform/RoutePlatform'
 import LoadingSpin from './LoadingSpin'
 import {
   drawPolyline,
@@ -20,23 +21,27 @@ import { useWalkQuery } from '../api/api'
 import type { SharedRouteGeometry } from '../share/sharedRoute'
 
 type RouteMapWithShareProps = RouteMapProps & {
-  onShareGeometry: (snapshot: {
-    points: RoutePoint[]
-    geometry: SharedRouteGeometry
-  } | null) => void
+  onShareGeometry: (
+    snapshot: {
+      points: RoutePoint[]
+      geometry: SharedRouteGeometry
+    } | null,
+  ) => void
 }
 
 export default function RouteMap({
-  position, // 상위 컴포넌트에서 가져오는 현재 위치 좌표
+  position,
   selectedRoutePoints,
   onShareGeometry,
 }: RouteMapWithShareProps) {
+  const devicePosition = 'timestamp' in position ? position : null
+
   useEffect(() => {
-    if (!position) return
-    savePositionToStorage(position)
-  }, [position])
+    if (devicePosition) savePositionToStorage(devicePosition)
+  }, [devicePosition])
 
   const map = useMapStore(state => state.map)
+  const setMap = useMapStore(state => state.setMap)
   const isMapLoadReady = useMapReadyStore(state => state.isMapReady)
 
   const isMapReady = isMapLoadReady && position
@@ -44,61 +49,57 @@ export default function RouteMap({
   const [errorMesage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  const watchIdRef = useRef<number | null>(null)
+  const platform = useContext(RoutePlatformContext)
   const placeMarkersRef = useRef<naver.maps.Marker>(null)
   // 위치 보정은 이전 샘플과 좌표를 기준으로 계산하므로 watchPosition 생명주기 동안 상태를 유지한다.
   const calibrationStateRef = useRef<CalibrationState | null>(null)
 
   useEffect(() => {
-    if (!isMapReady) return
-    if (!map) return
+    if (!isMapReady || !map || !devicePosition) return
 
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      pos => {
-        // 브라우저 원본 좌표를 보정 모듈이 쓰는 공통 샘플 형태로 변환한다.
-        const currentPosition: LocationSample = {
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-          speed: pos.coords.speed,
-          timestamp: pos.timestamp,
-        }
-        // auto 모드는 최근 샘플 속도를 보고 도보/주행 보정 강도를 자동으로 고른다.
-        const calibrated = calibratePosition(
-          currentPosition,
-          calibrationStateRef.current,
-          { mode: 'auto' },
-        )
-        calibrationStateRef.current = calibrated.state
+    const onPosition: PositionCallback = pos => {
+      // 브라우저 원본 좌표를 보정 모듈이 쓰는 공통 샘플 형태로 변환한다.
+      const currentPosition: LocationSample = {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+        speed: pos.coords.speed,
+        timestamp: pos.timestamp,
+      }
+      // auto 모드는 최근 샘플 속도를 보고 도보/주행 보정 강도를 자동으로 고른다.
+      const calibrated = calibratePosition(
+        currentPosition,
+        calibrationStateRef.current,
+        { mode: 'auto' },
+      )
+      calibrationStateRef.current = calibrated.state
 
-        const movingPoint = {
-          x: calibrated.coordinate.longitude,
-          y: calibrated.coordinate.latitude,
-          name: '현재 위치',
-        }
+      const movingPoint = {
+        x: calibrated.coordinate.longitude,
+        y: calibrated.coordinate.latitude,
+        name: '현재 위치',
+      }
 
-        placeMarkersRef.current?.setPosition(
-          new naver.maps.LatLng(movingPoint.y, movingPoint.x),
-        )
-      },
-      err => {
-        setErrorMessage(
-          '현재 위치를 가져오는 데 실패했습니다. 위치 권한을 확인해주세요.' +
-            err.message,
-        )
-      },
-      { enableHighAccuracy: true, maximumAge: 4000, timeout: 800 },
-    )
+      placeMarkersRef.current?.setPosition(
+        new naver.maps.LatLng(movingPoint.y, movingPoint.x),
+      )
+    }
+    const onError = (err: { message: string }) => {
+      setErrorMessage(
+        '현재 위치를 가져오는 데 실패했습니다. 위치 권한을 확인해주세요.' +
+          err.message,
+      )
+    }
+    const stopWatching = platform
+      ? platform.watchPosition(onPosition, onError)
+      : watchBrowserPosition(onPosition, onError)
 
     return () => {
-      if (watchIdRef.current !== null) {
-        navigator.geolocation.clearWatch(watchIdRef.current)
-        watchIdRef.current = null
-      }
+      stopWatching()
       // 감시가 종료되면 다음 시작 위치가 이전 이동 상태의 영향을 받지 않도록 초기화한다.
       calibrationStateRef.current = null
     }
-  }, [isMapReady, map, position, placeMarkersRef])
+  }, [isMapReady, map, devicePosition, platform])
 
   function toggleDisabled(state: boolean) {
     setIsLoading(state)
@@ -112,9 +113,9 @@ export default function RouteMap({
     () => ({
       x: position.coords.longitude,
       y: position.coords.latitude,
-      name: '현재 위치',
+      name: devicePosition ? '현재 위치' : '선택한 출발지',
     }),
-    [position.coords.longitude, position.coords.latitude],
+    [position.coords.longitude, position.coords.latitude, devicePosition],
   )
 
   const { data: walkingPath, isPlaceholderData } = useWalkQuery({
@@ -148,10 +149,7 @@ export default function RouteMap({
     walkingPath,
   ])
 
-  async function drawRouteByPoints({
-    map,
-    selectedRoutePoints,
-  }: WalkArgType) {
+  async function drawRouteByPoints({ map, selectedRoutePoints }: WalkArgType) {
     if (isPlaceholderData || walkingPath === undefined) return
 
     const polylineArr = [] as naver.maps.Polyline[]
@@ -237,12 +235,20 @@ export default function RouteMap({
         placeMarkersRef.current = null
       }
     }
-  }, [map, position, selectedRoutePoints, isMapLoadReady, getStartPosition, walkingPath, isPlaceholderData])
+  }, [
+    map,
+    position,
+    selectedRoutePoints,
+    isMapLoadReady,
+    getStartPosition,
+    walkingPath,
+    isPlaceholderData,
+  ])
 
   return (
     <>
       <div className="relative h-64 bg-gradient-to-br from-blue-100 to-indigo-100">
-        <MapScript position={position} />
+        <MapScript containerId="map" position={position} onMapChange={setMap} />
         <div className="absolute inset-0 flex items-center justify-center">
           <div id="map" className="w-full h-full"></div>
         </div>
@@ -253,4 +259,16 @@ export default function RouteMap({
       <LoadingSpin isLoading={isLoading} />
     </>
   )
+}
+
+function watchBrowserPosition(
+  onPosition: PositionCallback,
+  onError: PositionErrorCallback,
+) {
+  const id = navigator.geolocation.watchPosition(onPosition, onError, {
+    enableHighAccuracy: true,
+    maximumAge: 4000,
+    timeout: 800,
+  })
+  return () => navigator.geolocation.clearWatch(id)
 }

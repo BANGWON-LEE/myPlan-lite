@@ -1,7 +1,8 @@
 'use client'
 
 import { Share2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
+import { RoutePlatformContext } from '@/features/platform/RoutePlatform'
 import RouteShareDialog from './RouteShareDialog'
 import { buildShareableRouteUrl } from './buildShareableRouteUrl'
 import type { SharedRouteGeometry, SharedRouteStop } from './sharedRoute'
@@ -17,6 +18,7 @@ export default function RouteShareButton({
   const shareRequest = useRef(0)
   const [url, setUrl] = useState('')
   const [feedback, setFeedback] = useState('')
+  const platform = useContext(RoutePlatformContext)
 
   async function openShare() {
     // 팝업을 다시 열었을 때 이전 압축 결과가 새 링크를 덮어쓰지 않도록 요청을 구분한다.
@@ -29,7 +31,9 @@ export default function RouteShareButton({
     if (!geometry) return
 
     try {
-      const link = await buildShareableRouteUrl(window.location.origin, points, geometry)
+      const link = platform
+        ? await platform.createShareLink(points, geometry)
+        : await buildShareableRouteUrl(window.location.origin, points, geometry)
       if (request !== shareRequest.current) return
       if (!link) {
         setFeedback('경로가 너무 길어 링크로 공유할 수 없어요.')
@@ -46,10 +50,21 @@ export default function RouteShareButton({
   async function copyLink() {
     try {
       // 복사에 실패해도 팝업에 주소가 남아 있어 직접 복사할 수 있다.
-      await navigator.clipboard.writeText(url)
+      if (platform) await platform.copyLink(url)
+      else await navigator.clipboard.writeText(url)
       setFeedback('링크를 복사했어요.')
     } catch {
       setFeedback('자동으로 복사할 수 없어요. 아래 링크를 직접 복사해 주세요.')
+    }
+  }
+
+  async function shareInToss() {
+    if (!platform || !url) return
+    try {
+      await platform.shareLink(url)
+      setFeedback('')
+    } catch {
+      setFeedback('공유 창을 열지 못했어요. 링크 복사를 이용해 주세요.')
     }
   }
 
@@ -69,6 +84,7 @@ export default function RouteShareButton({
         feedback={feedback}
         onCopy={copyLink}
         onFeedback={setFeedback}
+        onPlatformShare={platform ? shareInToss : undefined}
       />
     </div>
   )

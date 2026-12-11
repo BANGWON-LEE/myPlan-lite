@@ -32,7 +32,7 @@ export default function SharedRoutePlaceCard({
     })
 
     try {
-      const response = await fetch(`/api/shared-place?${query}`)
+      const response = await fetch(`${process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''}/api/shared-place?${query}`)
       if (response.status === 404) {
         setStatus('missing')
         return

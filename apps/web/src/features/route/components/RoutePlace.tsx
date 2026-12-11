@@ -10,7 +10,7 @@ import {
 } from '@/util/common/common'
 import { PURPOSE_TO_CATEGORY_KEY } from '@/data/constant'
 import { RoutePlaceArrow, RoutePlaceCard } from './RoutePlaceCard'
-import React, { useEffect } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { usePlaceQuery } from '../api/api'
 import RoutePlaceList from './RoutePlaceList'
 
@@ -18,7 +18,6 @@ export default function RoutePlace({
   position,
   queryPurposes,
   queryTime,
-  routeList,
   setRouteList,
   routePlaceIndexes,
 }: RoutePlaceProps) {
@@ -26,59 +25,47 @@ export default function RoutePlace({
 
   const setIsMapLoadReady = useMapReadyStore(state => state.setIsMapReady)
 
-  const { data: placeList } = usePlaceQuery({
+  const { data: placeList, isError, isPlaceholderData } = usePlaceQuery({
     position,
     queryPurposes,
     queryTime,
   })
 
-  const routeArr: {
-    key: RouteCategoryKey
-    list: TmapPoiItem[]
-    currentIdx: number
-    routeArrSize: number
-    renderKey: string
-  }[] = []
+  const categoryLists = useMemo(() => {
+    if (!placeList || isPlaceholderData) return null
 
-  queryPurposes.forEach((purpose, index) => {
-    const categoryKey = PURPOSE_TO_CATEGORY_KEY[purpose]
-    if (!categoryKey) return
-
-    const currentIdx = routePlaceIndexes[categoryKey] ?? 0
-    const placeList = routeList[categoryKey] ?? []
-    const selectedPlace = placeList
-
-    if (!selectedPlace || selectedPlace.length === 0) return
-
-    routeArr.push({
-      key: categoryKey,
-      list: selectedPlace,
-      currentIdx,
-      routeArrSize: placeList.length,
-      renderKey: `${categoryKey}-${index}`,
-    })
-  })
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (!position) return
-    if (placeList === undefined) return
-
-    const filterApiArr = filterApiData(placeList, queryPurposes)
-    const formatApiData = formatResult(queryPurposes, filterApiArr)
-
-    const listArr: Record<RouteCategoryKey, TmapPoiItem[]> = {
+    const filtered = filterApiData(placeList, queryPurposes)
+    const lists: Record<RouteCategoryKey, TmapPoiItem[]> = {
       bank: [],
       hospital: [],
       pharmacy: [],
       shopping: [],
       parking: [],
       toilet: [],
+      restaurant: [],
+      cafe: [],
     }
 
-    addValueByCategory(listArr, formatApiData)
-    setRouteList(listArr)
-  }, [placeList, position, queryPurposes, setRouteList])
+    addValueByCategory(lists, formatResult(queryPurposes, filtered))
+    return lists
+  }, [placeList, isPlaceholderData, queryPurposes])
+
+  useEffect(() => {
+    if (categoryLists) setRouteList(categoryLists)
+  }, [categoryLists, setRouteList])
+
+  const routeArr = queryPurposes.flatMap((purpose, index) => {
+    const key = PURPOSE_TO_CATEGORY_KEY[purpose]
+    if (!key || !categoryLists) return []
+
+    return [{
+      key,
+      purpose,
+      list: categoryLists[key],
+      currentIdx: routePlaceIndexes[key] ?? 0,
+      renderKey: `${key}-${index}`,
+    }]
+  })
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -99,40 +86,49 @@ export default function RoutePlace({
     }
   }, [isMapLoadReady])
 
+  if (!categoryLists) {
+    return isError
+      ? <p role="alert" className="p-4 text-center text-sm text-gray-700">장소를 불러오지 못했습니다.</p>
+      : <LoadingScreen />
+  }
+
   return (
-    <React.Fragment>
-      {routeArr.length > 0 ? (
-        <div className="max-w-md mx-auto p-4 space-y-4 pb-24">
-          {routeArr.map((place, index) => (
-            <React.Fragment key={place.renderKey}>
-              <section className="w-full flex overflow-x-auto scrollbar-hide">
-                {place.list.map((item: TmapPoiItem, idx: number) => (
-                  <div
-                    key={`${place.key}-${idx}`}
-                    className="mb-2 w-full flex-shrink-0 pr-4  items-center justify-center"
+    <div className="max-w-md mx-auto p-4 space-y-4 pb-24">
+      {routeArr.map((place, index) => (
+        <React.Fragment key={place.renderKey}>
+          {place.list.length === 0 ? (
+            <RoutePlaceCard>
+              <div className="p-4">
+                <h3 className="font-bold text-gray-900">{place.purpose}</h3>
+                <p className="mt-1 text-sm text-gray-600">근처에 장소가 없습니다</p>
+              </div>
+            </RoutePlaceCard>
+          ) : (
+            <section className="w-full flex overflow-x-auto scrollbar-hide">
+              {place.list.map((item, idx) => (
+                <div
+                  key={`${place.key}-${idx}`}
+                  className="mb-2 w-full flex-shrink-0 pr-4 items-center justify-center"
+                >
+                  <RoutePlaceCard
+                    selectable
+                    unavailable={place.list.length <= place.currentIdx}
                   >
-                    <RoutePlaceCard
-                      selectable
-                      unavailable={place.routeArrSize <= place.currentIdx}
-                    >
-                      <RoutePlaceList
-                        index={idx}
-                        place={{ key: place.key, list: item }}
-                        isDisabled={place.routeArrSize <= place.currentIdx}
-                        routeArrSize={place.routeArrSize}
-                        routePlaceIdxList={place.currentIdx}
-                      />
-                    </RoutePlaceCard>
-                  </div>
-                ))}
-              </section>
-              {index < routeArr.length - 1 && <RoutePlaceArrow />}
-            </React.Fragment>
-          ))}
-        </div>
-      ) : (
-        <LoadingScreen />
-      )}
-    </React.Fragment>
+                    <RoutePlaceList
+                      index={idx}
+                      place={{ key: place.key, list: item }}
+                      isDisabled={place.list.length <= place.currentIdx}
+                      routeArrSize={place.list.length}
+                      routePlaceIdxList={place.currentIdx}
+                    />
+                  </RoutePlaceCard>
+                </div>
+              ))}
+            </section>
+          )}
+          {place.list.length > 0 && !!routeArr[index + 1]?.list.length && <RoutePlaceArrow />}
+        </React.Fragment>
+      ))}
+    </div>
   )
 }

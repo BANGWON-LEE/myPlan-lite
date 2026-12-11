@@ -26,7 +26,7 @@ export function filterPlaceList(places: TmapPoiItem[], purpose?: string) {
       !place.name.includes('정문') &&
       !place.name.includes('후문') &&
       (!place.name.includes('화장실') || !place.name.includes('은행')) &&
-      !place.middleBizName.includes('음식점')
+      !place.middleBizName.includes('식당')
     )
   })
 }
@@ -79,6 +79,10 @@ export function addValueByCategory(
         return (listArr.parking = placeArr[cateName])
       case '공중화장실':
         return (listArr.toilet = placeArr[cateName])
+      case '식당':
+        return (listArr.restaurant = placeArr[cateName])
+      case '카페':
+        return (listArr.cafe = placeArr[cateName])
       default:
         return
     }

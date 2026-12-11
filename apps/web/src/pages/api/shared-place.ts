@@ -1,3 +1,4 @@
+import { handleTossCors } from '@/util/common/tossCors'
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { MAX_SHARED_PLACE_NAME_LENGTH } from '@/features/route/share/sharedRoute'
@@ -11,6 +12,7 @@ function readCoordinate(value: string | string[] | undefined, limit: number) {
 }
 
 export default async function getSharedPlace(req: NextApiRequest, res: NextApiResponse) {
+  if (handleTossCors(req, res, 'GET')) return
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'GET 요청만 지원해요.' })
