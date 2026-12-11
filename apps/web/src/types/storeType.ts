@@ -13,6 +13,8 @@ export type RouteCategoryIdxState = {
   setShoppingIdx: (value: number) => void
   setParkingIdx: (value: number) => void
   setToiletIdx: (value: number) => void
+  setBusStopIdx: (value: number) => void
+  setSubwayStationIdx: (value: number) => void
   setRestaurantIdx: (value: number) => void
   setCafeIdx: (value: number) => void
   initialIdx: () => void
@@ -22,6 +24,8 @@ export type RouteCategoryIdxState = {
   shoppingIdx: number
   parkingIdx: number
   toiletIdx: number
+  busStopIdx: number
+  subwayStationIdx: number
   restaurantIdx: number
   cafeIdx: number
 }

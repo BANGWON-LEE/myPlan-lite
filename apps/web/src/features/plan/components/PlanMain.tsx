@@ -3,14 +3,14 @@ import React, { useState } from 'react'
 
 import { SectionTitle } from '@/share/components/Text'
 import { usePurposeCardbtn } from '../../ui/PurposeCard/PurposeCard.logic'
-import PurposeCard from '../../ui/PurposeCard/PurposeCard'
 import { useTimeCardBtn } from '../../ui/TimeCard/TimeCard.logic'
 import StartPlaceSearch from './StartPlaceSearch'
 import RouteSearchControls from './RouteSearchControls'
+import PurposeGrid from './PurposeGrid'
 
 export default function PlanMain() {
   const [useCurrentLocation, setUseCurrentLocation] = useState(false)
-  const { selectedPurpose, purposes } = usePurposeCardbtn()
+  const { selectedPurpose, ...purposeGrid } = usePurposeCardbtn()
 
   const time = useTimeCardBtn()
 
@@ -39,11 +39,7 @@ export default function PlanMain() {
         <StartPlaceSearch time={time} />
       ) : (
         <>
-          <div className="mb-8 grid grid-cols-2 gap-4">
-            {purposes.map(({ key, ...purpose }) => (
-              <PurposeCard key={key} {...purpose} />
-            ))}
-          </div>
+          <PurposeGrid {...purposeGrid} />
           <RouteSearchControls time={time} purposes={selectedPurpose} />
         </>
       )}

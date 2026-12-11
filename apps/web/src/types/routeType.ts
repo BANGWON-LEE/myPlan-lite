@@ -39,6 +39,8 @@ export type RouteCategoryKey =
   | 'shopping'
   | 'parking'
   | 'toilet'
+  | 'busStop'
+  | 'subwayStation'
   | 'restaurant'
   | 'cafe'
 export type RoutePoint = {

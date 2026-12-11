@@ -120,13 +120,21 @@ export function createRouteMap(startPoint: RoutePoint) {
 // }
 
 export function getRoutePointFromPlace(
-  place: Pick<TmapPoiItem, 'pnsLon' | 'pnsLat' | 'name'>,
-): RoutePoint {
-  return {
-    x: Number(place.pnsLon),
-    y: Number(place.pnsLat),
-    name: place.name,
+  place: Pick<TmapPoiItem, 'pnsLon' | 'pnsLat' | 'frontLon' | 'frontLat' | 'name'>,
+): RoutePoint | null {
+  const coordinates = [
+    [place.pnsLon, place.pnsLat],
+    [place.frontLon, place.frontLat],
+  ]
+  for (const [longitude, latitude] of coordinates) {
+    if (!longitude?.trim() || !latitude?.trim()) continue
+    const x = Number(longitude)
+    const y = Number(latitude)
+    if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) {
+      return { x, y, name: place.name }
+    }
   }
+  return null
 }
 
 export function getSelectedRoutePoints(
@@ -142,9 +150,8 @@ export function getSelectedRoutePoints(
       const selectedIndex = routePlaceIndexes[categoryKey] ?? 0
       const selectedPlace = routeList[categoryKey]?.[selectedIndex]
 
-      return selectedPlace
-        ? { ...getRoutePointFromPlace(selectedPlace), category: categoryKey }
-        : null
+      const point = selectedPlace && getRoutePointFromPlace(selectedPlace)
+      return point ? { ...point, category: categoryKey } : null
     })
     .filter(point => point !== null)
 }

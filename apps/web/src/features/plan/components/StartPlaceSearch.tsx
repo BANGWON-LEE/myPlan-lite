@@ -5,10 +5,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PlaceSearchResult } from '@/types/placeType'
 import StartPlaceMap from './StartPlaceMap'
 import StartPlaceResultList from './StartPlaceResultList'
-import PurposeCard from '@/features/ui/PurposeCard/PurposeCard'
 import { usePurposeCardbtn } from '@/features/ui/PurposeCard/PurposeCard.logic'
 import type { useTimeCardBtn } from '@/features/ui/TimeCard/TimeCard.logic'
 import RouteSearchControls from './RouteSearchControls'
+import PurposeGrid from './PurposeGrid'
 
 export default function StartPlaceSearch({
   time,
@@ -22,7 +22,7 @@ export default function StartPlaceSearch({
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
-  const { selectedPurpose, purposes } = usePurposeCardbtn()
+  const { selectedPurpose, ...purposeGrid } = usePurposeCardbtn()
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -117,11 +117,7 @@ export default function StartPlaceSearch({
         </p>
       )}
       {selected && (
-        <div className="mb-8 grid grid-cols-2 gap-4">
-          {purposes.map(({ key, ...purpose }) => (
-            <PurposeCard key={key} {...purpose} />
-          ))}
-        </div>
+        <PurposeGrid {...purposeGrid} />
       )}
       {selected && (
         <div className="mt-4">

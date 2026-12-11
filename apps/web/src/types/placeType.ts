@@ -11,7 +11,7 @@ export type PlaceSearchResult = {
 
 export type placeType = {
   name: string
-  middleBizName: string
+  middleBizName?: string
   telNo: string
   radius: string
   newAddressList: {
@@ -19,8 +19,8 @@ export type placeType = {
       fullAddressRoad: string
     }[]
   }
-  pnsLat: string
-  pnsLon: string
+  pnsLat?: string
+  pnsLon?: string
 }
 
 export interface TmapPoiItem extends placeType {

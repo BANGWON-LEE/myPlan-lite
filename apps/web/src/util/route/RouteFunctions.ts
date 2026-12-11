@@ -10,7 +10,7 @@ const stayTimeByPurpose: Record<string, number> = {
   longWalk: 20, // 긴 산책
   shopping: 20, // 휴식
   parking: 60, // 공영주차장
-  toilet: 90, // 공중화장실
+  toilet: 90, // 화장실
 }
 
 export function calculateRadius(time: string, purpose: string): number {

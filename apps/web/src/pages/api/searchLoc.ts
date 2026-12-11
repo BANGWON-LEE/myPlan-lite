@@ -10,20 +10,27 @@ export default async function getSearchLoc(
   if (handleTossCors(req, res, 'GET')) return
 
   const { latitude, longitude, purpose, time } = req.query
-
   const headers = { appkey: process.env.TMAP_APP_KEY }
-
-  const resCnt = setResListCnt(time as string)
+  const categories = purpose === '지하철역' ? '지하철' : purpose === '버스정류장' ? purpose : undefined
+  const params = {
+    version: 1,
+    centerLon: longitude,
+    centerLat: latitude,
+    radius: time,
+    count: setResListCnt(time as string),
+    ...(categories
+      ? { categories, sort: 'distance' }
+      : { searchKeyword: purpose, searchType: 'all', searchtypCd: 'R' }),
+  }
 
   const result = await axios.get(
-    `https://apis.openapi.sk.com/tmap/pois?searchKeyword=${purpose}&searchType=all&centerLon=${longitude}&centerLat=${latitude}&radius=${time}&count=${resCnt}&searchtypCd=R`,
-
-    { headers: headers },
+    categories
+      ? 'https://apis.openapi.sk.com/tmap/pois/search/around'
+      : 'https://apis.openapi.sk.com/tmap/pois',
+    { headers, params },
   )
 
-  // console.log('result@', result.data)
-
-  return res.status(200).json(result.data)
+  return res.status(200).json(result.status === 204 ? {} : result.data)
 }
 
 // 추천 경로 알려주기 (가까운 순, default)

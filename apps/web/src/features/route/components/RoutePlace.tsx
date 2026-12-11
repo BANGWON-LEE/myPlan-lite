@@ -42,6 +42,8 @@ export default function RoutePlace({
       shopping: [],
       parking: [],
       toilet: [],
+      busStop: [],
+      subwayStation: [],
       restaurant: [],
       cafe: [],
     }

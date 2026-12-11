@@ -13,6 +13,8 @@ export function useRoutePlaceBtn(
     setShoppingIdx,
     setParkingIdx,
     setToiletIdx,
+    setBusStopIdx,
+    setSubwayStationIdx,
     setRestaurantIdx,
     setCafeIdx,
   } = useRoutePlaceIdxStore()
@@ -36,6 +38,12 @@ export function useRoutePlaceBtn(
         break
       case 'toilet':
         setToiletIdx(nextIdx)
+        break
+      case 'busStop':
+        setBusStopIdx(nextIdx)
+        break
+      case 'subwayStation':
+        setSubwayStationIdx(nextIdx)
         break
       case 'restaurant':
         setRestaurantIdx(nextIdx)

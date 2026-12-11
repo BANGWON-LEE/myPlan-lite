@@ -28,6 +28,8 @@ export default function RouteCombined() {
     shopping: [],
     parking: [],
     toilet: [],
+    busStop: [],
+    subwayStation: [],
     restaurant: [],
     cafe: [],
   })
@@ -51,6 +53,8 @@ export default function RouteCombined() {
   const shoppingIdx = useRoutePlaceIdxStore(state => state.shoppingIdx)
   const parkingIdx = useRoutePlaceIdxStore(state => state.parkingIdx)
   const toiletIdx = useRoutePlaceIdxStore(state => state.toiletIdx)
+  const busStopIdx = useRoutePlaceIdxStore(state => state.busStopIdx)
+  const subwayStationIdx = useRoutePlaceIdxStore(state => state.subwayStationIdx)
   const restaurantIdx = useRoutePlaceIdxStore(state => state.restaurantIdx)
   const cafeIdx = useRoutePlaceIdxStore(state => state.cafeIdx)
 
@@ -63,6 +67,8 @@ export default function RouteCombined() {
       parking: parkingIdx,
       // touristSpot: touristSpotIdx,
       toilet: toiletIdx,
+      busStop: busStopIdx,
+      subwayStation: subwayStationIdx,
       restaurant: restaurantIdx,
       cafe: cafeIdx,
     }),
@@ -73,6 +79,8 @@ export default function RouteCombined() {
       shoppingIdx,
       parkingIdx,
       toiletIdx,
+      busStopIdx,
+      subwayStationIdx,
       restaurantIdx,
       cafeIdx,
     ],
@@ -80,9 +88,10 @@ export default function RouteCombined() {
 
   const queryPurposes = useMemo(
     () =>
-      // 기존 링크의 쉼표 구분 값도 배열로 읽는다.
+      // 기존 링크의 쉼표 구분 값과 이전 화장실 카테고리 이름을 처리한다.
       (searchParams?.getAll('purposes') ?? [])
         .flatMap(formatStringToArray)
+        .map(purpose => purpose.replace(/^공중(?=화장실$)/, ''))
         .filter(Boolean),
     [searchParams],
   )
