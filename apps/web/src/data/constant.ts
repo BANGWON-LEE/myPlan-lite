@@ -2,13 +2,10 @@ import { RouteCategoryKey } from '@/types/routeType'
 import {
   Banknote,
   BriefcaseMedicalIcon,
-  BusFront,
   Car,
-  Coffee,
+  Music4,
   ShoppingBag,
   Toilet,
-  TrainFront,
-  Utensils,
 } from 'lucide-react'
 
 export const initialPlaceObj = {
@@ -31,8 +28,6 @@ export const PURPOSE_TO_CATEGORY_KEY: Record<string, RouteCategoryKey> = {
   식당: 'restaurant',
   카페: 'cafe',
   화장실: 'toilet',
-  버스정류장: 'busStop',
-  지하철역: 'subwayStation',
 }
 
 export const ORDERED_MARKER_COLORS = [
@@ -116,38 +111,24 @@ export const purposes = [
   //   label: '관광지',
   //   color: 'bg-orange-500',
   // },
-  {
-    id: ['화장실'],
-    key: 'toilet',
-    icon: Toilet,
-    label: '화장실',
-    color: 'bg-orange-500',
-  },
-  {
-    id: '버스정류장',
-    key: 'busStop',
-    icon: BusFront,
-    label: '버스정류장',
-    color: 'bg-indigo-600',
-  },
-  {
-    id: '지하철역',
-    key: 'subwayStation',
-    icon: TrainFront,
-    label: '지하철역',
-    color: 'bg-indigo-600',
-  },
+  // {
+  //   id: ['화장실'],
+  //   key: 'toilet',
+  //   icon: Toilet,
+  //   label: '화장실',
+  //   color: 'bg-orange-500',
+  // },
   {
     id: ['식당'],
     key: 'restaurant',
-    icon: Utensils,
+    icon: Music4,
     label: '식당',
     color: 'bg-red-500',
   },
   {
     id: ['카페'],
     key: 'cafe',
-    icon: Coffee,
+    icon: Music4,
     label: '카페',
     color: 'bg-yellow-500',
   },
