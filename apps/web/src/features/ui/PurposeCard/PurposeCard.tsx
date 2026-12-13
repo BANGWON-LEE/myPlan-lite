@@ -1,9 +1,10 @@
 import { PurposeCardType } from '@/types/cardTypes'
+import PurposeCardButton from './PurposeCardButton'
 
 export default function PurposeCard({
   selectedIndex,
   id,
-  icon: Icon,
+  icon,
   label,
   color,
   isActive,
@@ -16,18 +17,17 @@ export default function PurposeCard({
           {selectedIndex + 1}
         </div>
       ) : null}
-      <button
+      <PurposeCardButton
+        icon={icon}
+        label={label}
         onClick={() => onClick(id)}
         aria-pressed={isActive}
-        className={`p-6 w-full rounded-2xl transition-all duration-300 grid items-center ${
+        className={`p-6 transition-all duration-300 items-center ${
           isActive
             ? `${color} text-white shadow-lg scale-105 `
             : 'bg-white text-gray-700 hover:shadow-md border-2 border-gray-100'
         }`}
-      >
-        <Icon className="w-8 h-8 mx-auto mb-2" aria-hidden="true" />
-        <span className="font-semibold text-sm">{label}</span>
-      </button>
+      />
     </div>
   )
 }
