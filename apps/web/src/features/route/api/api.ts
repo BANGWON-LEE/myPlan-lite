@@ -89,11 +89,15 @@ export function useWalkQuery({
   })
 }
 
+type BusStopRoadPath = Pick<NextBusStopRoute, 'from' | 'to'> & {
+  path?: TmapCoordinate[]
+}
+
 async function fetchBusStopRoadPath(
   { x, y, name, tagoStop }: Pick<RoutePoint, 'x' | 'y' | 'name' | 'tagoStop'>,
   signal: AbortSignal,
-) {
-  let nextStop: Pick<NextBusStopRoute, 'from' | 'to'> | undefined
+): Promise<BusStopRoadPath | undefined> {
+  let nextStop: BusStopRoadPath | undefined
   try {
     const headers = { 'Content-Type': 'application/json' }
     const next = await fetch(`${apiOrigin}/api/busStopNext`, {
