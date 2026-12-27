@@ -8,9 +8,9 @@ import {
   renderRouteMarker,
 } from '@/features/route/components/RouteMarker'
 import { TmapPoiItem } from '@/types/placeType'
-import { RoutePoint, WalkArgType } from '@/types/routeType'
+import { RoutePoint, TmapCoordinate } from '@/types/routeType'
+import { getDistanceMeters } from '@/util/location/calibration/geo'
 import { ROUTE_MAP_ZOOM } from '@/util/map/mapFunctions'
-import { getWalkingArr, useWalkQuery } from '../api/api'
 
 export function getOrderedRouteColor(index: number) {
   return ORDERED_ROUTE_COLORS[index] ?? ORDERED_ROUTE_COLORS.at(-1) ?? '#1d4ed8'
@@ -42,11 +42,13 @@ export function drawPolyline(
   })
 }
 
+// 경로 지점에 마커를 만들고, 정류장 방위각이 있으면 아이콘에 전달한다.
 export function getDrawRouteMarker(
   map: naver.maps.Map,
   point: RoutePoint,
   title: string,
   order?: number,
+  busStopBearing?: number,
 ) {
   const markerColor = getOrderedMarkerColor(order! - 1)
 
@@ -55,7 +57,7 @@ export function getDrawRouteMarker(
     map,
     title,
     icon: {
-      content: renderRouteMarker({ index: order, color: markerColor }),
+      content: renderRouteMarker({ index: order, color: markerColor, busStopBearing }),
       anchor: new naver.maps.Point(15, 15),
     },
   })
@@ -119,6 +121,43 @@ export function createRouteMap(startPoint: RoutePoint) {
 //   return { polylines: polylineArr, markers: lineMarkersArr }
 // }
 
+// 장소 응답의 위도·경도 문자열을 범위 확인 후 지도에 쓸 숫자로 변환한다.
+function readPoiCoordinates(longitude?: string, latitude?: string) {
+  if (!longitude?.trim() || !latitude?.trim()) return null
+  const x = Number(longitude)
+  const y = Number(latitude)
+  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 90) return null
+  return { x, y }
+}
+
+function bearingBetween(start: TmapCoordinate, end: TmapCoordinate) {
+  const east = (end[0] - start[0]) * Math.cos(start[1] * Math.PI / 180)
+  const north = end[1] - start[1]
+  if (east === 0 && north === 0) return undefined
+  return (Math.atan2(east, north) * 180 / Math.PI + 360) % 360
+}
+
+// 도로 축이 다음 정류소의 반대쪽을 향하면 축을 뒤집어 진행 방면을 맞춘다.
+export function getBusStopBearing(
+  path?: TmapCoordinate[],
+  nextStop?: { from: TmapCoordinate; to: TmapCoordinate },
+) {
+  const target = nextStop && bearingBetween(nextStop.from, nextStop.to)
+  const start = path?.[0]
+  const next = start && path?.slice(1).find(([x, y]) =>
+    getDistanceMeters(
+      { latitude: start[1], longitude: start[0] },
+      { latitude: y, longitude: x },
+    ) >= 2,
+  )
+  const road = start && next && bearingBetween(start, next)
+  if (road === undefined) return target
+  if (target === undefined) return road
+
+  const difference = Math.abs((road - target + 540) % 360 - 180)
+  return difference > 90 ? (road + 180) % 360 : road
+}
+
 export function getRoutePointFromPlace(
   place: Pick<TmapPoiItem, 'pnsLon' | 'pnsLat' | 'frontLon' | 'frontLat' | 'name'>,
 ): RoutePoint | null {
@@ -127,16 +166,13 @@ export function getRoutePointFromPlace(
     [place.frontLon, place.frontLat],
   ]
   for (const [longitude, latitude] of coordinates) {
-    if (!longitude?.trim() || !latitude?.trim()) continue
-    const x = Number(longitude)
-    const y = Number(latitude)
-    if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) {
-      return { x, y, name: place.name }
-    }
+    const point = readPoiCoordinates(longitude, latitude)
+    if (point) return { ...point, name: place.name }
   }
   return null
 }
 
+// 카드에서 선택한 인덱스로 경로 지점을 고르고 버스 정류장에 방향 계산용 정보를 붙인다.
 export function getSelectedRoutePoints(
   purposes: string[],
   routeList: Record<string, TmapPoiItem[]>,
@@ -150,8 +186,17 @@ export function getSelectedRoutePoints(
       const selectedIndex = routePlaceIndexes[categoryKey] ?? 0
       const selectedPlace = routeList[categoryKey]?.[selectedIndex]
 
-      const point = selectedPlace && getRoutePointFromPlace(selectedPlace)
-      return point ? { ...point, category: categoryKey } : null
+      if (!selectedPlace) return null
+      const point = getRoutePointFromPlace(selectedPlace)
+      if (!point) return null
+
+      if (categoryKey !== 'busStop') return { ...point, category: categoryKey }
+
+      return {
+        ...point,
+        category: categoryKey,
+        tagoStop: selectedPlace.tagoStop,
+      }
     })
     .filter(point => point !== null)
 }

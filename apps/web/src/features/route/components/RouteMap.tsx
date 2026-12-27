@@ -17,7 +17,7 @@ import {
   getDrawRouteMarker,
   getOrderedRouteColor,
 } from '../containers/drawRouteContainer'
-import { useWalkQuery } from '../api/api'
+import { useBusStopBearings, useWalkQuery } from '../api/api'
 import type { SharedRouteGeometry } from '../share/sharedRoute'
 
 type RouteMapWithShareProps = RouteMapProps & {
@@ -123,6 +123,8 @@ export default function RouteMap({
     getStartPosition,
   })
 
+  const busStopBearings = useBusStopBearings(selectedRoutePoints)
+
   useEffect(() => {
     // 새 장소를 조회하는 동안 이전 결과가 남을 수 있으므로 현재 출발점과 장소에 해당하는 경로만 공유한다.
     const paths = walkingPath?.path
@@ -168,6 +170,7 @@ export default function RouteMap({
         goalPoint,
         `${index + 1}. ${goalPoint.name}`,
         index + 1,
+        busStopBearings[index] ?? undefined,
       )
       lineMarkersArr.push(marker)
     }
@@ -243,6 +246,7 @@ export default function RouteMap({
     getStartPosition,
     walkingPath,
     isPlaceholderData,
+    busStopBearings,
   ])
 
   return (

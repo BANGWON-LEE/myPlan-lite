@@ -4,7 +4,6 @@ import { placeType } from '@/types/placeType'
 export function useRoutePlaceBtn(
   index: number,
   place: { key: string; list: placeType | null },
-  isDisabled: boolean,
 ) {
   const {
     setBankIdx,
@@ -62,6 +61,5 @@ export function useRoutePlaceBtn(
 
   return {
     onClick: () => handleSearchOtherPlace(),
-    isDisabled,
   }
 }

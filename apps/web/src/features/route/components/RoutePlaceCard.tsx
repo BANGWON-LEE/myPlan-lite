@@ -3,16 +3,14 @@ import { ArrowDown } from 'lucide-react'
 
 export function RoutePlaceCard({
   children,
-  unavailable = false,
   selectable = false,
 }: {
   children: ReactNode
-  unavailable?: boolean
   selectable?: boolean
 }) {
   return (
     <div
-      className={`flex h-full overflow-hidden rounded-2xl shadow-md ${unavailable ? 'bg-slate-300' : 'bg-white'} ${selectable ? 'cursor-pointer transition-all duration-300 hover:shadow-lg' : ''}`}
+      className={`flex h-full overflow-hidden rounded-2xl shadow-md bg-white ${selectable ? 'cursor-pointer transition-all duration-300 hover:shadow-lg' : ''}`}
     >
       {children}
     </div>

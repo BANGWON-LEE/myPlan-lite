@@ -20,6 +20,7 @@ export function convertGetKm(meter: number): number {
 }
 
 export function filterPlaceList(places: TmapPoiItem[], purpose?: string) {
+  if (purpose === '버스정류장') return places
   return places.filter(place => {
     return (
       (purpose === '공영주차장' || !place.name.includes('공영주차장')) &&

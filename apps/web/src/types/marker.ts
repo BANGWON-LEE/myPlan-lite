@@ -3,6 +3,7 @@ export type MarkerVariant = 'current' | 'ordered'
 export type RouteMarkerProps = {
   index?: number
   color?: string
+  busStopBearing?: number
 }
 
 export type simplePosition = {

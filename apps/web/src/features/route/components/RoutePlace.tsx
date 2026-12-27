@@ -10,17 +10,34 @@ import {
 } from '@/util/common/common'
 import { PURPOSE_TO_CATEGORY_KEY } from '@/data/constant'
 import { RoutePlaceArrow, RoutePlaceCard } from './RoutePlaceCard'
-import React, { useEffect, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePlaceQuery } from '../api/api'
 import RoutePlaceList from './RoutePlaceList'
+
+// 이름이 같은 버스 정류장을 카드 하나로 묶고 각 정류장의 원래 목록 인덱스를 유지한다.
+function groupRoutePlaces(items: TmapPoiItem[], groupBusStops: boolean) {
+  const groups = new Map<string, { item: TmapPoiItem; index: number }[]>()
+  items.forEach((item, index) => {
+    const name = item.name.trim()
+    const key = groupBusStops && name ? `stop:${name}` : `place:${index}`
+    const group = groups.get(key)
+    if (group) group.push({ item, index })
+    else groups.set(key, [{ item, index }])
+  })
+  return [...groups.entries()]
+}
 
 export default function RoutePlace({
   position,
   queryPurposes,
   queryTime,
   setRouteList,
-  routePlaceIndexes,
 }: RoutePlaceProps) {
+  const [selectedBusStop, setSelectedBusStop] = useState<string>()
+  const [unavailableBusStops, setUnavailableBusStops] = useState(() => new Set<string>())
+  const hideBusStop = useCallback((id: string) => {
+    setUnavailableBusStops(previous => previous.has(id) ? previous : new Set([...previous, id]))
+  }, [])
   const isMapLoadReady = useMapReadyStore(state => state.isMapReady)
 
   const setIsMapLoadReady = useMapReadyStore(state => state.setIsMapReady)
@@ -64,7 +81,6 @@ export default function RoutePlace({
       key,
       purpose,
       list: categoryLists[key],
-      currentIdx: routePlaceIndexes[key] ?? 0,
       renderKey: `${key}-${index}`,
     }]
   })
@@ -107,25 +123,47 @@ export default function RoutePlace({
             </RoutePlaceCard>
           ) : (
             <section className="w-full flex overflow-x-auto scrollbar-hide">
-              {place.list.map((item, idx) => (
-                <div
-                  key={`${place.key}-${idx}`}
-                  className="mb-2 w-full flex-shrink-0 pr-4 items-center justify-center"
-                >
-                  <RoutePlaceCard
-                    selectable
-                    unavailable={place.list.length <= place.currentIdx}
-                  >
-                    <RoutePlaceList
-                      index={idx}
-                      place={{ key: place.key, list: item }}
-                      isDisabled={place.list.length <= place.currentIdx}
-                      routeArrSize={place.list.length}
-                      routePlaceIdxList={place.currentIdx}
-                    />
-                  </RoutePlaceCard>
-                </div>
-              ))}
+              {place.key === 'busStop' && place.list.every(item => unavailableBusStops.has(item.id)) && (
+                <p className="p-4 text-sm text-gray-600">표시할 버스 정류장이 없습니다.</p>
+              )}
+              {groupRoutePlaces(place.list, place.key === 'busStop').map(([key, group]) => {
+                const visibleStops = group.filter(({ item }) =>
+                  place.key !== 'busStop' || !unavailableBusStops.has(item.id),
+                )
+                if (!visibleStops.length) return null
+
+                const isGrouped = group.length > 1
+                return (
+                  <div key={key} className="mb-2 w-full flex-shrink-0 pr-4">
+                    <RoutePlaceCard selectable>
+                      <div className="w-full">
+                        {isGrouped && (
+                          <>
+                            <h3 className="px-4 pt-4 font-bold text-gray-900">{group[0].item.name}</h3>
+                            <p className="px-4 pt-1 text-xs text-gray-600">
+                              지도 데이터 제공 범위에 따라 운영 중인 일부 정류장이 검색 결과에 표시되지 않을 수 있어요.
+                            </p>
+                          </>
+                        )}
+                        {visibleStops.map(({ item, index: idx }, memberIndex) => {
+                          const selectionKey = `${place.renderKey}-${item.id}-${idx}`
+                          return (
+                            <RoutePlaceList
+                              key={selectionKey}
+                              index={idx}
+                              place={{ key: place.key, list: item }}
+                              groupedStopNumber={isGrouped ? memberIndex + 1 : undefined}
+                              busStopSelected={selectedBusStop === selectionKey}
+                              onBusStopUnavailable={hideBusStop}
+                              onBusStopSelect={() => setSelectedBusStop(selectionKey)}
+                            />
+                          )
+                        })}
+                      </div>
+                    </RoutePlaceCard>
+                  </div>
+                )
+              })}
             </section>
           )}
           {place.list.length > 0 && !!routeArr[index + 1]?.list.length && <RoutePlaceArrow />}

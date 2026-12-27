@@ -26,6 +26,7 @@ export type placeType = {
 export interface TmapPoiItem extends placeType {
   id: string
   pkey: string
+  tagoStop?: { cityCode: string; nodeid: string; stopNumber?: string }
   navSeq: string
   collectionType: string
   name: string
@@ -93,7 +94,6 @@ export type RoutePlaceProps = MapScriptProps & {
   setRouteList: React.Dispatch<
     React.SetStateAction<Record<RouteCategoryKey, TmapPoiItem[]>>
   >
-  routePlaceIndexes: Record<RouteCategoryKey, number>
   selectedRoutePoints: RoutePoint[]
 }
 

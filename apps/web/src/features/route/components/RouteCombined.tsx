@@ -2,7 +2,7 @@
 
 import RoutePlace from './RoutePlace'
 import RouteHeader from './RouteHeader'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import RoutePermissionGate from './RoutePermissionGate'
 import { PositionType, TmapPoiItem } from '@/types/placeType'
@@ -38,6 +38,7 @@ export default function RouteCombined() {
     geometry: SharedRouteGeometry
   } | null>(null)
   const searchParams = useSearchParams()
+  const routeSearchKey = searchParams?.toString()
   const queryTime = searchParams?.get('time') ?? ''
   const startLat = searchParams?.get('startLat') ?? null
   const startLng = searchParams?.get('startLng') ?? null
@@ -54,9 +55,15 @@ export default function RouteCombined() {
   const parkingIdx = useRoutePlaceIdxStore(state => state.parkingIdx)
   const toiletIdx = useRoutePlaceIdxStore(state => state.toiletIdx)
   const busStopIdx = useRoutePlaceIdxStore(state => state.busStopIdx)
+  const setBusStopIdx = useRoutePlaceIdxStore(state => state.setBusStopIdx)
   const subwayStationIdx = useRoutePlaceIdxStore(state => state.subwayStationIdx)
   const restaurantIdx = useRoutePlaceIdxStore(state => state.restaurantIdx)
   const cafeIdx = useRoutePlaceIdxStore(state => state.cafeIdx)
+
+  // 새 경로 화면에서는 이전에 선택한 정류소 인덱스를 초기 경로에 사용하지 않는다.
+  useEffect(() => {
+    setBusStopIdx(0)
+  }, [routeSearchKey, setBusStopIdx])
 
   const routePlaceIndexes = useMemo(
     () => ({
@@ -114,7 +121,6 @@ export default function RouteCombined() {
           queryPurposes={queryPurposes}
           queryTime={queryTime}
           setRouteList={setRouteList}
-          routePlaceIndexes={routePlaceIndexes}
           selectedRoutePoints={selectedRoutePoints}
         />
       </div>

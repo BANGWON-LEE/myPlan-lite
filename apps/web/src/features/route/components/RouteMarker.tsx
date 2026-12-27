@@ -1,12 +1,24 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { ArrowUp } from 'lucide-react'
 import { RouteMarkerProps } from '@/types/marker'
 
-export function RouteMarker({ index, color }: RouteMarkerProps) {
-  const orderedMarkerStyle = `flex items-center justify-center w-8 h-8 rounded-full ${color}  text-white text-sm font-bold border-2 border-white shadow-md`
+// 경로 순번을 표시하고, 방위각이 있으면 해당 방향으로 회전한 화살표를 함께 표시한다.
+export function RouteMarker({ index, color, busStopBearing }: RouteMarkerProps) {
+  const orderedMarkerStyle = `relative flex items-center justify-center w-8 h-8 rounded-full ${color} text-white text-sm font-bold border-2 border-white shadow-md`
 
-  return <div className={orderedMarkerStyle}>{index ?? ''}</div>
+  return (
+    <div className={orderedMarkerStyle}>
+      {index ?? ''}
+      {busStopBearing !== undefined && (
+        <span className="absolute -right-3 -top-3 grid size-6 place-items-center rounded-full border border-indigo-200 bg-white text-indigo-700 shadow-sm" title="다음 정류장 방향">
+          <ArrowUp aria-hidden="true" className="size-4" style={{ transform: `rotate(${busStopBearing}deg)` }} />
+        </span>
+      )}
+    </div>
+  )
 }
 
+// 네이버 지도 마커의 HTML 아이콘으로 넘길 수 있도록 마커를 문자열로 변환한다.
 export function renderRouteMarker(props: RouteMarkerProps) {
   return renderToStaticMarkup(<RouteMarker {...props} />)
 }

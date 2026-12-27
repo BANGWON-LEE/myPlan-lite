@@ -47,6 +47,8 @@ export type RoutePoint = {
   x: number
   y: number
   name: string
+  tagoStop?: { cityCode: string; nodeid: string; stopNumber?: string }
+  category?: string
 }
 
 export type walkDataType = {
