@@ -52,3 +52,10 @@ it('corrects an initial road segment that points away from the actual next stop'
   expect(getBusStopBearing([[127.06255, 37.04328], [127.06265, 37.04320]], { from, to })).toBeCloseTo(135, 0)
   expect(getBusStopBearing(undefined, { from, to })).toBeCloseTo(127.93, 2)
 })
+
+it('uses the first four road points without including a later turn', () => {
+  const bearing = getBusStopBearing([
+    [127, 37], [127, 37.0001], [127.000025, 37.0002], [127.00005, 37.0003], [127.001, 37.0003],
+  ])
+  expect(bearing).toBeCloseTo(7.58, 1)
+})

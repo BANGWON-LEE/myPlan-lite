@@ -1,5 +1,6 @@
 'use client'
 
+import axios from 'axios'
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PlaceSearchResult } from '@/types/placeType'
@@ -41,15 +42,11 @@ export default function StartPlaceSearch({
     setStatus('장소를 검색하는 중이에요.')
 
     try {
-      const query = new URLSearchParams({ purpose })
       const apiOrigin = process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''
-      const response = await fetch(`${apiOrigin}/api/searchPlace?${query}`, {
-        signal: controller.signal,
-      })
-      if (!response.ok) throw new Error('Place search failed')
-      const { places } = (await response.json()) as {
-        places: PlaceSearchResult[]
-      }
+      const { data: { places } } = await axios.get<{ places: PlaceSearchResult[] }>(
+        `${apiOrigin}/api/searchPlace`,
+        { params: { purpose }, signal: controller.signal },
+      )
       if (controller.signal.aborted) return
       setPlaces(places)
       setStatus(places.length ? '' : '검색 결과가 없어요.')

@@ -3,7 +3,7 @@
 import { RoutePlaceBtn } from '@/features/ui/RoutePlaceBtn/RoutePlaceBtn'
 import { useRoutePlaceBtn } from '@/features/ui/RoutePlaceBtn/RoutePlaceBtn.logic'
 import { StatLabel } from '@/share/components/Text'
-import { TmapPoiItem } from '@/types/placeType'
+import type { BusStopArrivalsReady, TmapPoiItem } from '@/types/placeType'
 import { useEffect } from 'react'
 import RoutePlaceCardDetails from './RoutePlaceCardDetails'
 import { RoutePlaceCardHeading } from './RoutePlaceCard'
@@ -15,9 +15,9 @@ export default function RoutePlaceList(props: {
   groupedStopNumber?: number
   busStopSelected: boolean
   onBusStopSelect: () => void
-  onBusStopUnavailable: (id: string) => void
+  onBusStopArrivalsReady: (selection: BusStopArrivalsReady) => void
 }) {
-  const { index, place, onBusStopUnavailable } = props
+  const { index, place, onBusStopArrivalsReady } = props
 
   const routePlaceBtn = useRoutePlaceBtn(index, place)
 
@@ -34,11 +34,15 @@ export default function RoutePlaceList(props: {
   const stop = tagoStop ?? busStop.data
   const arrivals = useBusArrivals(stop, showArrivals)
   const stopId = place.list?.id
-  const isUnavailable = isBusStop && stop === null
+  const arrivalsReady = showArrivals && arrivals.isSuccess && !arrivals.isFetching
+    && arrivals.data !== null && !arrivals.data.timedOut
 
+  // 도착 예측이 0건이어도 응답을 받았으면 지도 방향 조회를 시작한다.
   useEffect(() => {
-    if (isUnavailable && stopId) onBusStopUnavailable(stopId)
-  }, [isUnavailable, stopId, onBusStopUnavailable])
+    if (arrivalsReady && stopId && stop) {
+      onBusStopArrivalsReady({ stopId, tagoStop: stop })
+    }
+  }, [arrivalsReady, stopId, stop, onBusStopArrivalsReady])
 
   function handleClick() {
     routePlaceBtn.onClick()
@@ -85,8 +89,6 @@ export default function RoutePlaceList(props: {
           <h4 className="mb-2 text-sm font-semibold text-gray-900">실시간 버스 도착</h4>
           {!showArrivals ? (
             <p className="text-sm text-gray-600">해당 정류장을 선택하시면 버스 정보를 보실 수 있습니다.</p>
-          ) : ((!tagoStop && (!latitude || !longitude)) || stop === null || arrivals.data === null) ? (
-            <p className="text-sm text-gray-600">정류소 정보를 찾을 수 없습니다.</p>
           ) : busStop.isFetching || arrivals.isFetching ? (
             <p className="text-sm text-gray-600">도착 정보를 불러오는 중입니다.</p>
           ) : busStop.isError || arrivals.isError ? (

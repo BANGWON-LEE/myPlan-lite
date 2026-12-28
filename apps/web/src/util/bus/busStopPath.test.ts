@@ -3,97 +3,42 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { expect, it, vi } from 'vitest'
 import busStopPath from '@/pages/api/busStopPath'
 import busStopNext from '@/pages/api/busStopNext'
+import busStopTmapMatch from '@/pages/api/busStopTmapMatch'
+import busStopNearbyPlace from '@/pages/api/busStopNearbyPlace'
 import { getNearbyTagoPlaces, getTagoItems } from './tago'
 
 vi.mock('./tago', { spy: true })
 
-it('does not return a direction when no source can verify the next stop', async () => {
+it('uses the nearest TAGO stop when only coordinates are supplied', async () => {
   vi.stubEnv('TAGO_SERVICE_KEY', 'test-tago')
-  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
-  vi.mocked(getTagoItems).mockRejectedValueOnce(new Error('TAGO unavailable'))
-  const road = vi.spyOn(axios, 'post')
-  const status = vi.fn().mockReturnValue({ end: vi.fn() })
-  try {
-    await busStopPath(
-      { method: 'POST', headers: {}, body: {
-        stop: { cityCode: '31070', nodeid: 'GGB214001867' },
-        start: { x: 127, y: 37, name: '가재지구입구' },
-      } } as NextApiRequest,
-      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
-    )
-    expect(status).toHaveBeenCalledWith(502)
-    expect(road).not.toHaveBeenCalled()
-  } finally {
-    road.mockRestore()
-    vi.unstubAllEnvs()
-  }
-})
-
-it('matches a TMAP-only stop to a nearby TAGO stop before resolving the route', async () => {
-  vi.stubEnv('TAGO_SERVICE_KEY', 'test-tago')
-  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
-  const tagoStop = { cityCode: '31070', nodeid: 'GGB214000479' }
+  const tagoStop = { cityCode: '23', nodeid: 'ICB322000742' }
   vi.mocked(getNearbyTagoPlaces).mockResolvedValueOnce([{
-    id: 'tago', name: '서정동주민센터', radius: '0.009', tagoStop,
+    id: 'tago', name: '삼성서초역삼세무서', radius: '0.029', tagoStop,
     pkey: '', navSeq: '', collectionType: '', telNo: '', newAddressList: { newAddress: [] },
   }])
   vi.mocked(getTagoItems)
-    .mockResolvedValueOnce([{ routeid: 'GGB214000001', routeno: '1502' }])
+    .mockResolvedValueOnce([{ routeid: 'test-route', routeno: 'M6439' }])
     .mockResolvedValueOnce([
-      { nodeid: tagoStop.nodeid, nodeord: 98, gpslati: 37.0677333, gpslong: 127.0543833 },
-      { nodeid: 'GGB214000478', nodeord: 99, gpslati: 37.0659833, gpslong: 127.0541833 },
+      { nodeid: tagoStop.nodeid, nodeord: 1, gpslati: 37.4983, gpslong: 127.0301 },
+      { nodeid: 'ICB322000185', nodeord: 2, gpslati: 37.499, gpslong: 127.034 },
     ])
-  const search = vi.spyOn(axios, 'get').mockResolvedValue({ data: {} })
-  const road = vi.spyOn(axios, 'post').mockResolvedValue({ data: { features: [
-    { geometry: { type: 'LineString', coordinates: [[127.05438, 37.06773], [127.05438, 37.06763]] } },
-  ] } })
-  const status = vi.fn().mockReturnValue({ json: vi.fn() })
-  try {
-    await busStopPath(
-      { method: 'POST', headers: {}, body: { start: { x: 127.05438, y: 37.06773, name: '서정동주민센터[버스정류장]' } } } as NextApiRequest,
-      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
-    )
-    expect(vi.mocked(getTagoItems)).toHaveBeenCalledWith(expect.any(String), 'test-tago',
-      expect.objectContaining({ nodeid: tagoStop.nodeid }), expect.any(AbortSignal))
-    expect(road.mock.calls[0][1]).toMatchObject({ endY: 37.0659833 })
-    expect(status).toHaveBeenCalledWith(200)
-  } finally {
-    search.mockRestore()
-    road.mockRestore()
-    vi.unstubAllEnvs()
-  }
-})
-
-it.each([true, false])('uses the verified next stop, whether TMAP finds its name (%s) or not', async found => {
-  vi.stubEnv('TAGO_SERVICE_KEY', 'test-tago')
-  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
-  vi.mocked(getTagoItems)
-    .mockResolvedValueOnce([{ routeid: 'route', routeno: '1' }])
-    .mockResolvedValueOnce([
-      { nodeid: 'current', nodeord: 1, gpslati: 37, gpslong: 127 },
-      { nodeid: 'next', nodeord: 2, gpslati: 37, gpslong: 127.001, nodenm: '다음 정류장' },
-    ])
-  const search = vi.spyOn(axios, 'get').mockResolvedValue({
-    data: { searchPoiInfo: { pois: { poi: found ? [
-      { name: '다음 정류장[버스정류장]', noorLat: '37', noorLon: '127.0011' },
-    ] : [] } } },
-  })
-  const road = vi.spyOn(axios, 'post').mockResolvedValue({ data: { features: [
-    { geometry: { type: 'LineString', coordinates: [[127, 37], [127.0002, 37]] } },
-  ] } })
   const json = vi.fn()
   const status = vi.fn().mockReturnValue({ json })
   try {
-    await busStopPath(
-      { method: 'POST', headers: {}, body: { stop: { cityCode: '31070', nodeid: 'current' } } } as NextApiRequest,
+    await busStopNext(
+      { method: 'POST', headers: {}, body: { start: { x: 127.0300738, y: 37.49851858 } } } as NextApiRequest,
       { status, setHeader: vi.fn() } as unknown as NextApiResponse,
     )
-    expect(search.mock.calls[0][1]?.params.searchKeyword).toBe('다음 정류장')
-    expect(road.mock.calls[0][1]).toMatchObject({ endX: found ? 127.0011 : 127.001 })
+    expect(getNearbyTagoPlaces).toHaveBeenCalledWith('test-tago', {
+      gpsLati: '37.49851858', gpsLong: '127.0300738',
+    })
+    expect(getTagoItems).toHaveBeenCalledWith(
+      expect.stringContaining('getSttnThrghRouteList'), 'test-tago',
+      expect.objectContaining({ nodeid: tagoStop.nodeid }), expect.any(AbortSignal),
+    )
     expect(status).toHaveBeenCalledWith(200)
+    expect(json).toHaveBeenCalledWith(expect.objectContaining({ to: [127.034, 37.499] }))
   } finally {
-    search.mockRestore()
-    road.mockRestore()
     vi.unstubAllEnvs()
   }
 })
@@ -128,10 +73,10 @@ it.each([
   }
 })
 
-it('uses the supplied stop coordinates and returns only the first three road points', async () => {
+it('uses the supplied stop coordinates and returns only the first four road points', async () => {
   vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
   const search = vi.spyOn(axios, 'get')
-  const coordinates = [[127, 37], [127, 37], [127, 37.0001], [127, 37.0002], [127, 37.0003]]
+  const coordinates = [[127, 37], [127, 37], [127, 37.0001], [127, 37.0002], [127, 37.0003], [127, 37.0004]]
   const road = vi.spyOn(axios, 'post').mockResolvedValue({
     data: { features: [{ geometry: { type: 'LineString', coordinates } }] },
   })
@@ -145,9 +90,61 @@ it('uses the supplied stop coordinates and returns only the first three road poi
     expect(search).not.toHaveBeenCalled()
     expect(road.mock.calls[0][1]).toMatchObject({ startX: 127, startY: 37, endX: 127, endY: 37.005 })
     expect(status).toHaveBeenCalledWith(200)
-    expect(json).toHaveBeenCalledWith({ path: [coordinates[0], coordinates[2], coordinates[3]] })
+    expect(json).toHaveBeenCalledWith({ path: [coordinates[0], coordinates[2], coordinates[3], coordinates[4]] })
   } finally {
     road.mockRestore()
+    search.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})
+
+it.each([true, false])('looks up a nearby TMAP stop with the same name (%s)', async found => {
+  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
+  const search = vi.spyOn(axios, 'get').mockResolvedValue({
+    data: { searchPoiInfo: { pois: { poi: [
+      { name: '다음 정류장', noorLat: '37.005', noorLon: '127' },
+      ...(found ? [{ name: '다음 정류장[버스정류장]', noorLat: '37.00505', noorLon: '127', frontLat: '37.0051', frontLon: '127' }] : []),
+    ] } } },
+  })
+  const json = vi.fn()
+  const status = vi.fn().mockReturnValue({ json, end: vi.fn() })
+  try {
+    await busStopTmapMatch(
+      { method: 'GET', headers: {}, query: { x: '127', y: '37.005', name: '다음 정류장' } } as unknown as NextApiRequest,
+      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
+    )
+    expect(search.mock.calls[0][1]?.params).toMatchObject({
+      searchKeyword: '다음 정류장', centerLon: 127, centerLat: 37.005,
+    })
+    expect(status).toHaveBeenCalledWith(found ? 200 : 404)
+    if (found) expect(json).toHaveBeenCalledWith({ destination: [127, 37.0051] })
+  } finally {
+    search.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})
+
+it('returns the first TMAP place from the coordinate-only nearest search', async () => {
+  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
+  const search = vi.spyOn(axios, 'get').mockResolvedValue({
+    data: { searchPoiInfo: { pois: { poi: [
+      { name: '편의점', frontLat: '37.0052', frontLon: '127.0001' },
+      { name: '다른 정류장[버스정류장]', noorLat: '37.005', noorLon: '127' },
+    ] } } },
+  })
+  const json = vi.fn()
+  const status = vi.fn().mockReturnValue({ json })
+  try {
+    await busStopNearbyPlace(
+      { method: 'GET', headers: {}, query: { x: '127', y: '37.005' } } as unknown as NextApiRequest,
+      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
+    )
+    expect(search.mock.calls[0][1]?.params).toMatchObject({
+      centerLon: 127, centerLat: 37.005, sort: 'distance', count: 1,
+    })
+    expect(status).toHaveBeenCalledWith(200)
+    expect(json).toHaveBeenCalledWith({ destination: [127.0001, 37.0052], name: '편의점' })
+  } finally {
     search.mockRestore()
     vi.unstubAllEnvs()
   }

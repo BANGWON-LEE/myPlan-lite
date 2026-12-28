@@ -53,18 +53,12 @@ async function getNextTagoStop(
   }
 }
 
-function normalizeStopName(value: string) {
-  return value.replace(/\[버스정류장\]/g, '').replace(/\s+/g, '').trim()
-}
-
-async function matchTagoStop(serviceKey: string, point: TmapCoordinate, name: string) {
+// TAGO ID가 없으면 거리순으로 정렬된 주변 정류소 중 가장 가까운 항목을 사용한다.
+async function findNearestTagoStop(serviceKey: string, point: TmapCoordinate) {
   const stops = await getNearbyTagoPlaces(serviceKey, {
     gpsLati: String(point[1]), gpsLong: String(point[0]),
   })
-  const normalized = normalizeStopName(name)
-  return stops.find(stop =>
-    stop.tagoStop && Number(stop.radius) <= 0.025 && normalizeStopName(stop.name) === normalized,
-  )?.tagoStop
+  return stops.find(stop => stop.tagoStop)?.tagoStop
 }
 
 export type NextBusStopRoute = {
@@ -81,29 +75,30 @@ export type NextBusStopRoute = {
 export async function findNextBusStop(input: {
   ids?: TagoStopParams | null
   start?: TmapCoordinate
-  name?: string
   stopNumber?: string
-}): Promise<NextBusStopRoute | undefined> {
+}, signal?: AbortSignal): Promise<NextBusStopRoute | undefined> {
   const serviceKey = process.env.TAGO_SERVICE_KEY?.trim()
   const gbisKey = process.env.GBIS_SERVICE_KEY?.trim()
   let stopNumber = input.stopNumber
   let tagoError: unknown
   if (serviceKey) {
     try {
-      const matched = !input.ids && input.start && input.name
-        ? await matchTagoStop(serviceKey, input.start, input.name)
+      const matched = !input.ids && input.start
+        ? await findNearestTagoStop(serviceKey, input.start)
         : undefined
       const stop = input.ids ?? matched
       stopNumber ||= matched?.stopNumber
-      const route = stop && await getNextTagoStop(serviceKey, stop, AbortSignal.timeout(5000))
+      signal?.throwIfAborted()
+      const route = stop && await getNextTagoStop(serviceKey, stop, signal ?? AbortSignal.timeout(5000))
       if (route) return route
     } catch (error) {
       tagoError = error
     }
   }
 
+  signal?.throwIfAborted()
   if (gbisKey && input.start && stopNumber && /^\d{1,8}$/.test(stopNumber)) {
-    const route = await getNextGbisStop(gbisKey, stopNumber, input.start, AbortSignal.timeout(5000))
+    const route = await getNextGbisStop(gbisKey, stopNumber, input.start, signal ?? AbortSignal.timeout(5000))
     if (route) return route
   }
   if (tagoError) throw tagoError

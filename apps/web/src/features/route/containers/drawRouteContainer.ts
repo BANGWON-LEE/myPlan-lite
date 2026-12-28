@@ -137,25 +137,44 @@ function bearingBetween(start: TmapCoordinate, end: TmapCoordinate) {
   return (Math.atan2(east, north) * 180 / Math.PI + 360) % 360
 }
 
+function bearingDifference(first: number, second: number) {
+  return Math.abs((first - second + 540) % 360 - 180)
+}
+
+// 출발부 좌표를 이어 방향을 구하되, 급하게 꺾인 지점 이후의 좌표는 제외한다.
+function getInitialRoadBearing(path: TmapCoordinate[]) {
+  const start = path[0]
+  if (!start) return undefined
+
+  let previous = start
+  let initialBearing: number | undefined
+  for (const point of path.slice(1, 4)) {
+    const distance = getDistanceMeters(
+      { latitude: previous[1], longitude: previous[0] },
+      { latitude: point[1], longitude: point[0] },
+    )
+    if (distance < 2) continue
+
+    const bearing = bearingBetween(previous, point)
+    if (bearing === undefined) continue
+    initialBearing ??= bearing
+    if (bearingDifference(initialBearing, bearing) > 45) break
+    previous = point
+  }
+  return bearingBetween(start, previous)
+}
+
 // 도로 축이 다음 정류소의 반대쪽을 향하면 축을 뒤집어 진행 방면을 맞춘다.
 export function getBusStopBearing(
   path?: TmapCoordinate[],
   nextStop?: { from: TmapCoordinate; to: TmapCoordinate },
 ) {
   const target = nextStop && bearingBetween(nextStop.from, nextStop.to)
-  const start = path?.[0]
-  const next = start && path?.slice(1).find(([x, y]) =>
-    getDistanceMeters(
-      { latitude: start[1], longitude: start[0] },
-      { latitude: y, longitude: x },
-    ) >= 2,
-  )
-  const road = start && next && bearingBetween(start, next)
+  const road = path && getInitialRoadBearing(path)
   if (road === undefined) return target
   if (target === undefined) return road
 
-  const difference = Math.abs((road - target + 540) % 360 - 180)
-  return difference > 90 ? (road + 180) % 360 : road
+  return bearingDifference(road, target) > 90 ? (road + 180) % 360 : road
 }
 
 export function getRoutePointFromPlace(

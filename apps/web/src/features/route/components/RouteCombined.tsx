@@ -5,7 +5,11 @@ import RouteHeader from './RouteHeader'
 import React, { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import RoutePermissionGate from './RoutePermissionGate'
-import { PositionType, TmapPoiItem } from '@/types/placeType'
+import type {
+  BusStopArrivalsReady,
+  PositionType,
+  TmapPoiItem,
+} from '@/types/placeType'
 import { useRoutePlaceIdxStore } from '@/stores/useRouteStore'
 import { getSelectedRoutePoints } from '../containers/drawRouteContainer'
 import { RouteCategoryKey, RoutePoint } from '@/types/routeType'
@@ -37,6 +41,8 @@ export default function RouteCombined() {
     points: RoutePoint[]
     geometry: SharedRouteGeometry
   } | null>(null)
+  const [arrivalsReadyStop, setArrivalsReadyStop] =
+    useState<BusStopArrivalsReady | null>(null)
   const searchParams = useSearchParams()
   const routeSearchKey = searchParams?.toString()
   const queryTime = searchParams?.get('time') ?? ''
@@ -56,13 +62,16 @@ export default function RouteCombined() {
   const toiletIdx = useRoutePlaceIdxStore(state => state.toiletIdx)
   const busStopIdx = useRoutePlaceIdxStore(state => state.busStopIdx)
   const setBusStopIdx = useRoutePlaceIdxStore(state => state.setBusStopIdx)
-  const subwayStationIdx = useRoutePlaceIdxStore(state => state.subwayStationIdx)
+  const subwayStationIdx = useRoutePlaceIdxStore(
+    state => state.subwayStationIdx,
+  )
   const restaurantIdx = useRoutePlaceIdxStore(state => state.restaurantIdx)
   const cafeIdx = useRoutePlaceIdxStore(state => state.cafeIdx)
 
   // 새 경로 화면에서는 이전에 선택한 정류소 인덱스를 초기 경로에 사용하지 않는다.
   useEffect(() => {
     setBusStopIdx(0)
+    // setArrivalsReadyStop(null)
   }, [routeSearchKey, setBusStopIdx])
 
   const routePlaceIndexes = useMemo(
@@ -115,13 +124,20 @@ export default function RouteCombined() {
           position={position}
           selectedRoutePoints={selectedRoutePoints}
           onShareGeometry={setShareSnapshot}
+          busStopForBearing={
+            arrivalsReadyStop?.stopId === routeList.busStop[busStopIdx]?.id
+              ? arrivalsReadyStop?.tagoStop
+              : undefined
+          }
         />
         <RoutePlace
+          key={routeSearchKey}
           position={position}
           queryPurposes={queryPurposes}
           queryTime={queryTime}
           setRouteList={setRouteList}
           selectedRoutePoints={selectedRoutePoints}
+          onBusStopArrivalsReady={setArrivalsReadyStop}
         />
       </div>
     )

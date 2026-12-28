@@ -1,3 +1,4 @@
+import axios, { type AxiosResponse } from 'axios'
 import { create } from 'zustand'
 
 export const apiOrigin = (
@@ -31,21 +32,21 @@ async function withSessionLock<T>(run: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request('myplan-web-session', run) : run()
 }
 
-async function requestSession(action: 'exchange' | 'refresh' | 'logout'): Promise<Response> {
-  return fetch(`${apiOrigin}/api/auth/${action}`, {
-    method: 'POST',
-    credentials: 'include',
+function requestSession(action: 'exchange' | 'refresh' | 'logout') {
+  return axios.post<SessionResponse>(`${apiOrigin}/api/auth/${action}`, undefined, {
+    withCredentials: true,
+    validateStatus: () => true,
   })
 }
 
-async function updateSession(response: Response): Promise<string | null> {
+async function updateSession(response: AxiosResponse<SessionResponse>): Promise<string | null> {
   if (response.status === 401) {
     clearSession()
     return null
   }
-  if (!response.ok) throw new Error('로그인 상태를 확인하지 못했어요.')
+  if (response.status < 200 || response.status >= 300) throw new Error('로그인 상태를 확인하지 못했어요.')
 
-  const session: SessionResponse = await response.json()
+  const session = response.data
   useWebSession.setState({
     ready: true,
     accessToken: session.accessToken,
@@ -65,7 +66,7 @@ export function initializeWebSession(): Promise<void> {
       const exchange = await requestSession('exchange')
       await updateSession(exchange)
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
-      if (exchange.ok) return
+      if (exchange.status >= 200 && exchange.status < 300) return
     }
 
     // 새로고침으로 access token이 사라졌다면 쿠키로 새 토큰을 받아온다.
@@ -91,7 +92,7 @@ export async function getAccessToken(): Promise<string | null> {
 export async function logOutWebSession(): Promise<void> {
   await withSessionLock(async () => {
     const response = await requestSession('logout')
-    if (!response.ok) throw new Error('로그아웃하지 못했어요.')
+    if (response.status < 200 || response.status >= 300) throw new Error('로그아웃하지 못했어요.')
     clearSession()
   })
 }

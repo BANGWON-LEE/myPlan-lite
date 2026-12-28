@@ -10,7 +10,7 @@ import {
 } from '@/util/common/common'
 import { PURPOSE_TO_CATEGORY_KEY } from '@/data/constant'
 import { RoutePlaceArrow, RoutePlaceCard } from './RoutePlaceCard'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { usePlaceQuery } from '../api/api'
 import RoutePlaceList from './RoutePlaceList'
 
@@ -32,12 +32,9 @@ export default function RoutePlace({
   queryPurposes,
   queryTime,
   setRouteList,
+  onBusStopArrivalsReady,
 }: RoutePlaceProps) {
   const [selectedBusStop, setSelectedBusStop] = useState<string>()
-  const [unavailableBusStops, setUnavailableBusStops] = useState(() => new Set<string>())
-  const hideBusStop = useCallback((id: string) => {
-    setUnavailableBusStops(previous => previous.has(id) ? previous : new Set([...previous, id]))
-  }, [])
   const isMapLoadReady = useMapReadyStore(state => state.isMapReady)
 
   const setIsMapLoadReady = useMapReadyStore(state => state.setIsMapReady)
@@ -123,15 +120,7 @@ export default function RoutePlace({
             </RoutePlaceCard>
           ) : (
             <section className="w-full flex overflow-x-auto scrollbar-hide">
-              {place.key === 'busStop' && place.list.every(item => unavailableBusStops.has(item.id)) && (
-                <p className="p-4 text-sm text-gray-600">표시할 버스 정류장이 없습니다.</p>
-              )}
               {groupRoutePlaces(place.list, place.key === 'busStop').map(([key, group]) => {
-                const visibleStops = group.filter(({ item }) =>
-                  place.key !== 'busStop' || !unavailableBusStops.has(item.id),
-                )
-                if (!visibleStops.length) return null
-
                 const isGrouped = group.length > 1
                 return (
                   <div key={key} className="mb-2 w-full flex-shrink-0 pr-4">
@@ -145,7 +134,7 @@ export default function RoutePlace({
                             </p>
                           </>
                         )}
-                        {visibleStops.map(({ item, index: idx }, memberIndex) => {
+                        {group.map(({ item, index: idx }, memberIndex) => {
                           const selectionKey = `${place.renderKey}-${item.id}-${idx}`
                           return (
                             <RoutePlaceList
@@ -154,8 +143,11 @@ export default function RoutePlace({
                               place={{ key: place.key, list: item }}
                               groupedStopNumber={isGrouped ? memberIndex + 1 : undefined}
                               busStopSelected={selectedBusStop === selectionKey}
-                              onBusStopUnavailable={hideBusStop}
-                              onBusStopSelect={() => setSelectedBusStop(selectionKey)}
+                              onBusStopSelect={() => {
+                                onBusStopArrivalsReady(null)
+                                setSelectedBusStop(selectionKey)
+                              }}
+                              onBusStopArrivalsReady={onBusStopArrivalsReady}
                             />
                           )
                         })}

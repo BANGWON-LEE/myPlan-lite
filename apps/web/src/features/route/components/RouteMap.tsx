@@ -21,6 +21,7 @@ import { useBusStopBearings, useWalkQuery } from '../api/api'
 import type { SharedRouteGeometry } from '../share/sharedRoute'
 
 type RouteMapWithShareProps = RouteMapProps & {
+  busStopForBearing?: RoutePoint['tagoStop']
   onShareGeometry: (
     snapshot: {
       points: RoutePoint[]
@@ -33,6 +34,7 @@ export default function RouteMap({
   position,
   selectedRoutePoints,
   onShareGeometry,
+  busStopForBearing,
 }: RouteMapWithShareProps) {
   const devicePosition = 'timestamp' in position ? position : null
 
@@ -123,7 +125,7 @@ export default function RouteMap({
     getStartPosition,
   })
 
-  const busStopBearings = useBusStopBearings(selectedRoutePoints)
+  const busStopBearings = useBusStopBearings(selectedRoutePoints, busStopForBearing)
 
   useEffect(() => {
     // 새 장소를 조회하는 동안 이전 결과가 남을 수 있으므로 현재 출발점과 장소에 해당하는 경로만 공유한다.

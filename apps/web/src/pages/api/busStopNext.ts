@@ -14,17 +14,16 @@ export default async function busStopNext(req: NextApiRequest, res: NextApiRespo
   const { stop, start } = req.body ?? {}
   const ids = stop && getBusStopIds(stop)
   const point = readBusStopPoint(start?.x, start?.y)
-  const name = typeof start?.name === 'string' ? start.name.trim() : undefined
-  if (!ids && (!point || !name)) return res.status(400).end()
+  if (!ids && !point) return res.status(400).end()
   if (!process.env.TAGO_SERVICE_KEY?.trim() && !process.env.GBIS_SERVICE_KEY?.trim()) {
     return res.status(503).end()
   }
 
   try {
     const route = await findNextBusStop({
-      ids, start: point, name,
+      ids, start: point,
       stopNumber: typeof stop?.stopNumber === 'string' ? stop.stopNumber : undefined,
-    })
+    }, AbortSignal.timeout(16_000))
     return route ? res.status(200).json(route) : res.status(404).end()
   } catch {
     return res.status(502).end()

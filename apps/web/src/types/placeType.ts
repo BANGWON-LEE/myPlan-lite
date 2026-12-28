@@ -88,6 +88,11 @@ export type PositionState = {
   clearPosition: () => void
 }
 
+export type BusStopArrivalsReady = {
+  stopId: string
+  tagoStop: NonNullable<TmapPoiItem['tagoStop']>
+}
+
 export type RoutePlaceProps = MapScriptProps & {
   queryPurposes: string[]
   queryTime: string
@@ -95,6 +100,7 @@ export type RoutePlaceProps = MapScriptProps & {
     React.SetStateAction<Record<RouteCategoryKey, TmapPoiItem[]>>
   >
   selectedRoutePoints: RoutePoint[]
+  onBusStopArrivalsReady: (selection: BusStopArrivalsReady | null) => void
 }
 
 export type PlaceArgType = {

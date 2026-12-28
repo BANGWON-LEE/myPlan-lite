@@ -1,5 +1,6 @@
 'use client'
 
+import axios from 'axios'
 import { useState } from 'react'
 import { purposes } from '@/data/constant'
 import { StatLabel } from '@/share/components/Text'
@@ -25,20 +26,22 @@ export default function SharedRoutePlaceCard({
     if (!point.name || status === 'loading') return
 
     setStatus('loading')
-    const query = new URLSearchParams({
+    const params = {
       name: point.name,
       latitude: String(point.y),
       longitude: String(point.x),
-    })
+    }
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''}/api/shared-place?${query}`)
+      const response = await axios.get<SharedPlaceDetails>(
+        `${process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''}/api/shared-place`,
+        { params, validateStatus: status => (status >= 200 && status < 300) || status === 404 },
+      )
       if (response.status === 404) {
         setStatus('missing')
         return
       }
-      if (!response.ok) throw new Error('Place lookup failed')
-      setDetails(await response.json() as SharedPlaceDetails)
+      setDetails(response.data)
       setStatus('idle')
     } catch {
       setStatus('error')

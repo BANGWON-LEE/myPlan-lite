@@ -102,9 +102,9 @@ const nearbyStopsCache = new Map<
   { expiresAt: number; result: Promise<TmapPoiItem[]> }
 >()
 
-// 같은 중심 좌표의 검색 결과를 5분간 재사용하며 동시에 들어온 요청도 합친다.
-export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates) {
-  const key = `${Number(coordinates.gpsLati)}:${Number(coordinates.gpsLong)}`
+// 중심 좌표와 요청 개수가 같으면 5분간 결과를 재사용하며 동시 요청도 합친다.
+export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates, count = 18) {
+  const key = `${Number(coordinates.gpsLati)}:${Number(coordinates.gpsLong)}:${count}`
   const cached = nearbyStopsCache.get(key)
   if (cached && cached.expiresAt > Date.now()) return cached.result
 
@@ -114,7 +114,7 @@ export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordin
     if (oldest !== undefined) nearbyStopsCache.delete(oldest)
   }
 
-  const result = fetchNearbyTagoPlaces(serviceKey, coordinates).catch(error => {
+  const result = fetchNearbyTagoPlaces(serviceKey, coordinates, count).catch(error => {
     if (nearbyStopsCache.get(key)?.result === result) nearbyStopsCache.delete(key)
     throw error
   })
@@ -123,43 +123,76 @@ export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordin
 }
 
 // TAGO의 500m 반경 조회 결과를 기존 장소 카드 형식으로 변환한다.
-async function fetchNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates) {
+async function fetchNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates, count: number) {
   const signal = AbortSignal.timeout(8000)
-  // 시간 옵션 중 최대 표시 개수만 한 번 조회해 같은 좌표의 요청에서 재사용한다.
   const stops = await getTagoItems<NearbyTagoStop>(
     'BusSttnInfoInqireService/getCrdntPrxmtSttnList',
     serviceKey,
-    { ...coordinates, numOfRows: '18' },
+    { ...coordinates, numOfRows: String(count) },
     signal,
   )
 
-  const center = { latitude: Number(coordinates.gpsLati), longitude: Number(coordinates.gpsLong) }
   const places = new Map<string, TmapPoiItem>()
   for (const stop of stops) {
-    const ids = getBusStopIds({ nodeid: stop.nodeid, cityCode: String(stop.citycode ?? '') })
-    const name = stop.nodenm?.trim()
-    const location = getBusStopCoordinates({
-      gpsLati: String(stop.gpslati ?? ''),
-      gpsLong: String(stop.gpslong ?? ''),
-    })
-    if (!ids || !name || !location || name.endsWith('(미정차)')) continue
-
-    // 도시 코드와 정류소 ID로 중복을 구분하고 중심 좌표에서 떨어진 거리를 계산한다.
-    const id = `${ids.cityCode}:${ids.nodeid}`
-    const distance = getDistanceMeters(center, {
-      latitude: Number(location.gpsLati), longitude: Number(location.gpsLong),
-    })
-    places.set(id, {
-      id, name, pkey: '', navSeq: '', collectionType: '',
-      middleBizName: '버스정류장',
-      telNo: '', newAddressList: { newAddress: [] },
-      radius: String(distance / 1000),
-      noorLat: location.gpsLati, noorLon: location.gpsLong,
-      frontLat: location.gpsLati, frontLon: location.gpsLong,
-      tagoStop: { ...ids, stopNumber: stop.nodeno ? String(stop.nodeno) : undefined },
-    })
+    const place = toTagoPlace(stop, coordinates)
+    if (place) places.set(place.id, place)
   }
   return [...places.values()].sort((a, b) => Number(a.radius) - Number(b.radius))
+}
+
+function toTagoPlace(stop: NearbyTagoStop, center: StopCoordinates): TmapPoiItem | undefined {
+  const ids = getBusStopIds({ nodeid: stop.nodeid, cityCode: String(stop.citycode ?? '') })
+  const name = stop.nodenm?.trim()
+  const location = getBusStopCoordinates({
+    gpsLati: String(stop.gpslati ?? ''),
+    gpsLong: String(stop.gpslong ?? ''),
+  })
+  if (!ids || !name || !location || name.endsWith('(미정차)')) return undefined
+
+  const distance = getDistanceMeters(
+    { latitude: Number(center.gpsLati), longitude: Number(center.gpsLong) },
+    { latitude: Number(location.gpsLati), longitude: Number(location.gpsLong) },
+  )
+  return {
+    id: `${ids.cityCode}:${ids.nodeid}`, name, pkey: '', navSeq: '', collectionType: '',
+    middleBizName: '버스정류장',
+    telNo: '', newAddressList: { newAddress: [] },
+    radius: String(distance / 1000),
+    noorLat: location.gpsLati, noorLon: location.gpsLong,
+    frontLat: location.gpsLati, frontLon: location.gpsLong,
+    tagoStop: { ...ids, stopNumber: stop.nodeno ? String(stop.nodeno) : undefined },
+  }
+}
+
+export function normalizeBusStopName(name: string) {
+  return name.replace(/\[버스정류장\]|\s+/g, '')
+}
+
+// 명칭 검색 응답의 이름과 실제 좌표가 일치하는 TAGO 정류소만 반환한다.
+export async function findTagoPlaceByName(
+  serviceKey: string, cityCode: string, name: string,
+  candidate: StopCoordinates, center: StopCoordinates, signal: AbortSignal,
+) {
+  const stops = await getTagoItems<NearbyTagoStop>(
+    'BusSttnInfoInqireService/getSttnNoList',
+    serviceKey, { cityCode, nodeNm: name, numOfRows: '20' }, signal,
+  )
+  const normalized = normalizeBusStopName(name)
+  const candidatePoint = { latitude: Number(candidate.gpsLati), longitude: Number(candidate.gpsLong) }
+  let closest: TmapPoiItem | undefined
+  let closestDistance = 30
+  for (const stop of stops) {
+    const place = toTagoPlace({ ...stop, citycode: cityCode }, center)
+    if (!place || normalizeBusStopName(place.name) !== normalized) continue
+
+    const distance = getDistanceMeters(candidatePoint, {
+      latitude: Number(place.noorLat), longitude: Number(place.noorLon),
+    })
+    if (distance > closestDistance) continue
+    closest = place
+    closestDistance = distance
+  }
+  return closest
 }
 
 const stopCache = new Map<
