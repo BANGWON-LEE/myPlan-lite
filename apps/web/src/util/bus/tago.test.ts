@@ -14,6 +14,9 @@ it('shares in-flight and cached TAGO searches for the same coordinates', async (
     await expect(first).resolves.toEqual([])
     await expect(getNearbyTagoPlaces('test-key', coordinates)).resolves.toEqual([])
     expect(request).toHaveBeenCalledTimes(1)
+    await expect(getNearbyTagoPlaces('test-key', coordinates, 18, 2)).resolves.toEqual([])
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls.map(([, config]) => config?.params.get('pageNo'))).toEqual(['1', '2'])
   } finally {
     request.mockRestore()
   }

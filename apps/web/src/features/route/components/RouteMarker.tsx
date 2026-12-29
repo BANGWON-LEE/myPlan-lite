@@ -3,15 +3,22 @@ import { ArrowUp } from 'lucide-react'
 import { RouteMarkerProps } from '@/types/marker'
 
 // 경로 순번을 표시하고, 방위각이 있으면 해당 방향으로 회전한 화살표를 함께 표시한다.
-export function RouteMarker({ index, color, busStopBearing }: RouteMarkerProps) {
+export function RouteMarker({ index, color, busStopBearing, isBusStopDirectionLoading }: RouteMarkerProps) {
   const orderedMarkerStyle = `relative flex items-center justify-center w-8 h-8 rounded-full ${color} text-white text-sm font-bold border-2 border-white shadow-md`
 
   return (
     <div className={orderedMarkerStyle}>
       {index ?? ''}
-      {busStopBearing !== undefined && (
-        <span className="absolute -right-3 -top-3 grid size-6 place-items-center rounded-full border border-indigo-200 bg-white text-indigo-700 shadow-sm" title="다음 정류장 방향">
-          <ArrowUp aria-hidden="true" className="size-4" style={{ transform: `rotate(${busStopBearing}deg)` }} />
+      {(busStopBearing !== undefined || isBusStopDirectionLoading) && (
+        <span
+          className="absolute -right-3 -top-3 grid size-6 place-items-center rounded-full border border-indigo-200 bg-white text-indigo-700 shadow-sm"
+          title={busStopBearing === undefined ? '정류장 방향 확인 중' : '다음 정류장 방향'}
+        >
+          {busStopBearing !== undefined ? (
+            <ArrowUp aria-hidden="true" className="size-4" style={{ transform: `rotate(${busStopBearing}deg)` }} />
+          ) : (
+            <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-700 motion-reduce:animate-none" />
+          )}
         </span>
       )}
     </div>

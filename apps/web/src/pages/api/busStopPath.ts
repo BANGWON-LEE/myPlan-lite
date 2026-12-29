@@ -5,7 +5,55 @@ import type { TmapCoordinate } from '@/types/routeType'
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-// 확정된 두 좌표 사이 자동차 경로의 시작 지점만 반환한다.
+type TransitLeg = {
+  mode?: string
+  start?: { lon?: number | string; lat?: number | string }
+  passShape?: { linestring?: string }
+}
+
+function distanceBetween(from: TmapCoordinate, to: TmapCoordinate) {
+  return getDistanceMeters(
+    { latitude: from[1], longitude: from[0] },
+    { latitude: to[1], longitude: to[0] },
+  )
+}
+
+async function getTransitPath(from: TmapCoordinate, to: TmapCoordinate, appkey: string) {
+  const { data } = await axios.post<{
+    metaData?: { plan?: { itineraries?: { legs?: TransitLeg[] }[] } }
+  }>(
+    'https://apis.openapi.sk.com/transit/routes',
+    { startX: String(from[0]), startY: String(from[1]), endX: String(to[0]), endY: String(to[1]), count: 3 },
+    { headers: { appKey: appkey, Accept: 'application/json' }, timeout: 3000 },
+  )
+
+  let closestPath: TmapCoordinate[] | undefined
+  let closestDistance = 35
+  for (const itinerary of data?.metaData?.plan?.itineraries ?? []) {
+    const leg = itinerary.legs?.find(section => section.mode && section.mode !== 'WALK')
+    if (leg?.mode !== 'BUS' || typeof leg.passShape?.linestring !== 'string') continue
+    const boardingStop = readBusStopPoint(leg.start?.lon, leg.start?.lat)
+    if (!boardingStop) continue
+    const distance = distanceBetween(from, boardingStop)
+    if (distance > closestDistance) continue
+
+    const path: TmapCoordinate[] = []
+    for (const pair of leg.passShape.linestring.trim().split(/\s+/)) {
+      const [x, y] = pair.split(',')
+      const point = readBusStopPoint(x, y)
+      const previous = path.at(-1)
+      if (!point || (previous && distanceBetween(previous, point) < 2)) continue
+      path.push(point)
+      if (path.length === 4) break
+    }
+    if (path.length < 2) continue
+    closestPath = path
+    closestDistance = distance
+  }
+  return closestPath
+}
+
+// 버스 탑승 구간의 시작 좌표를 우선 사용하고, 필요한 경우 자동차 경로를 조회한다.
 export default async function busStopPath(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -24,7 +72,12 @@ export default async function busStopPath(
   }
 
   const appkey = process.env.TMAP_APP_KEY?.trim()
-  if (!appkey) return res.status(503).end()
+  const transitKey = process.env.TMAP_TRANSIT_APP_KEY?.trim() || appkey
+  if (!transitKey) return res.status(503).end()
+
+  const transitPath = await getTransitPath(from, to, transitKey).catch(() => undefined)
+  if (transitPath) return res.status(200).json({ path: transitPath, source: 'transit' })
+  if (!appkey) return res.status(404).end()
 
   try {
     const { data } = await axios.post<{
@@ -54,14 +107,7 @@ export default async function busStopPath(
         const point = readBusStopPoint(coordinate[0], coordinate[1])
         if (!point) continue
         const previous = path.at(-1)
-        if (
-          previous &&
-          getDistanceMeters(
-            { latitude: previous[1], longitude: previous[0] },
-            { latitude: point[1], longitude: point[0] },
-          ) < 2
-        )
-          continue
+        if (previous && distanceBetween(previous, point) < 2) continue
         path.push(point)
         if (path.length === 4) return res.status(200).json({ path })
       }

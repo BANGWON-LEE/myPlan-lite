@@ -19,13 +19,18 @@ export default async function busStopNext(req: NextApiRequest, res: NextApiRespo
     return res.status(503).end()
   }
 
+  const signal = AbortSignal.timeout(3000)
   try {
     const route = await findNextBusStop({
       ids, start: point,
       stopNumber: typeof stop?.stopNumber === 'string' ? stop.stopNumber : undefined,
-    }, AbortSignal.timeout(16_000))
+    }, signal)
+    signal.throwIfAborted()
     return route ? res.status(200).json(route) : res.status(404).end()
   } catch {
+    if (signal.aborted) {
+      return res.status(504).json({ error: 'Next bus stop lookup timed out' })
+    }
     return res.status(502).end()
   }
 }

@@ -6,7 +6,7 @@ import getSearchLoc from '@/pages/api/searchLoc'
 
 vi.mock('@/util/bus/tago', { spy: true })
 
-it.each([['1', 6, 14], ['5', 10, 18], ['10', 16, 24]])(
+it.each([['1', 6, 10], ['5', 10, 20], ['10', 16, 30]])(
   'returns only TAGO stops for time %s with a limit of %i',
   async (time, limit, requestCount) => {
     vi.stubEnv('TAGO_SERVICE_KEY', 'tago-test-key')
@@ -21,6 +21,10 @@ it.each([['1', 6, 14], ['5', 10, 18], ['10', 16, 24]])(
       sharedStop,
       { ...sharedStop, id: 'duplicate-coordinates', noorLon: '127',
         tagoStop: { cityCode: '31070', nodeid: 'duplicate-stop' } },
+      { ...sharedStop, id: 'stop-a', name: '공통 정류장A' },
+      { ...sharedStop, id: 'stop-1', name: '공통 정류장 1' },
+      { ...sharedStop, id: 'duplicate-stop-a', name: '공통정류장 A' },
+      { ...sharedStop, id: 'unrelated-stop', name: '다른 정류장B' },
       ...Array.from({ length: 17 }, (_, index) => ({
         ...sharedStop,
         id: `only-tago-${index}`,
@@ -38,13 +42,17 @@ it.each([['1', 6, 14], ['5', 10, 18], ['10', 16, 24]])(
         { status, setHeader: vi.fn() } as unknown as NextApiResponse,
       )
       expect(status).toHaveBeenCalledWith(200)
-      expect(getNearbyTagoPlaces).toHaveBeenLastCalledWith('tago-test-key', { gpsLati: '37', gpsLong: '127' }, requestCount)
+      expect(getNearbyTagoPlaces).toHaveBeenLastCalledWith(
+        'tago-test-key', { gpsLati: '37', gpsLong: '127' }, requestCount,
+      )
       expect(tmap).not.toHaveBeenCalled()
       const places = json.mock.calls[0][0].searchPoiInfo.pois.poi
       expect(places).toHaveLength(limit)
       expect(places[0]).toMatchObject({ id: sharedStop.id, name: sharedStop.name, tagoStop: sharedStop.tagoStop })
-      expect(places[1].id).toBe('only-tago-0')
+      expect(places.slice(1, 4).map(({ id }: { id: string }) => id)).toEqual(['stop-a', 'stop-1', 'only-tago-0'])
       expect(places).not.toContainEqual(expect.objectContaining({ id: 'duplicate-coordinates' }))
+      expect(places).not.toContainEqual(expect.objectContaining({ id: 'duplicate-stop-a' }))
+      expect(places).not.toContainEqual(expect.objectContaining({ id: 'unrelated-stop' }))
     } finally {
       tmap.mockRestore()
       vi.unstubAllEnvs()

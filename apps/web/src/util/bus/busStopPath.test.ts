@@ -5,14 +5,14 @@ import busStopPath from '@/pages/api/busStopPath'
 import busStopNext from '@/pages/api/busStopNext'
 import busStopTmapMatch from '@/pages/api/busStopTmapMatch'
 import busStopNearbyPlace from '@/pages/api/busStopNearbyPlace'
-import { getNearbyTagoPlaces, getTagoItems } from './tago'
+import { fetchNearbyTagoPlaces, getTagoItems } from './tago'
 
 vi.mock('./tago', { spy: true })
 
 it('uses the nearest TAGO stop when only coordinates are supplied', async () => {
   vi.stubEnv('TAGO_SERVICE_KEY', 'test-tago')
   const tagoStop = { cityCode: '23', nodeid: 'ICB322000742' }
-  vi.mocked(getNearbyTagoPlaces).mockResolvedValueOnce([{
+  vi.mocked(fetchNearbyTagoPlaces).mockResolvedValueOnce([{
     id: 'tago', name: '삼성서초역삼세무서', radius: '0.029', tagoStop,
     pkey: '', navSeq: '', collectionType: '', telNo: '', newAddressList: { newAddress: [] },
   }])
@@ -29,9 +29,9 @@ it('uses the nearest TAGO stop when only coordinates are supplied', async () => 
       { method: 'POST', headers: {}, body: { start: { x: 127.0300738, y: 37.49851858 } } } as NextApiRequest,
       { status, setHeader: vi.fn() } as unknown as NextApiResponse,
     )
-    expect(getNearbyTagoPlaces).toHaveBeenCalledWith('test-tago', {
+    expect(fetchNearbyTagoPlaces).toHaveBeenCalledWith('test-tago', {
       gpsLati: '37.49851858', gpsLong: '127.0300738',
-    })
+    }, 18, 1, expect.any(AbortSignal))
     expect(getTagoItems).toHaveBeenCalledWith(
       expect.stringContaining('getSttnThrghRouteList'), 'test-tago',
       expect.objectContaining({ nodeid: tagoStop.nodeid }), expect.any(AbortSignal),
@@ -39,6 +39,32 @@ it('uses the nearest TAGO stop when only coordinates are supplied', async () => 
     expect(status).toHaveBeenCalledWith(200)
     expect(json).toHaveBeenCalledWith(expect.objectContaining({ to: [127.034, 37.499] }))
   } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it('returns 504 when the next-stop lookup exceeds its three-second deadline', async () => {
+  vi.stubEnv('TAGO_SERVICE_KEY', 'test-tago')
+  const controller = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal)
+  vi.mocked(fetchNearbyTagoPlaces).mockImplementationOnce(async (...args) => {
+    expect(args[4]).toBe(controller.signal)
+    controller.abort()
+    controller.signal.throwIfAborted()
+    return []
+  })
+  const json = vi.fn()
+  const status = vi.fn().mockReturnValue({ json })
+  try {
+    await busStopNext(
+      { method: 'POST', headers: {}, body: { start: { x: 127, y: 37 } } } as NextApiRequest,
+      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
+    )
+    expect(timeout).toHaveBeenCalledWith(3000)
+    expect(status).toHaveBeenCalledWith(504)
+    expect(json).toHaveBeenCalledWith({ error: 'Next bus stop lookup timed out' })
+  } finally {
+    timeout.mockRestore()
     vi.unstubAllEnvs()
   }
 })
@@ -77,7 +103,7 @@ it('uses the supplied stop coordinates and returns only the first four road poin
   vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
   const search = vi.spyOn(axios, 'get')
   const coordinates = [[127, 37], [127, 37], [127, 37.0001], [127, 37.0002], [127, 37.0003], [127, 37.0004]]
-  const road = vi.spyOn(axios, 'post').mockResolvedValue({
+  const road = vi.spyOn(axios, 'post').mockResolvedValueOnce({ data: { result: { code: 11 } } }).mockResolvedValueOnce({
     data: { features: [{ geometry: { type: 'LineString', coordinates } }] },
   })
   const json = vi.fn()
@@ -88,12 +114,48 @@ it('uses the supplied stop coordinates and returns only the first four road poin
       { status, setHeader: vi.fn() } as unknown as NextApiResponse,
     )
     expect(search).not.toHaveBeenCalled()
-    expect(road.mock.calls[0][1]).toMatchObject({ startX: 127, startY: 37, endX: 127, endY: 37.005 })
+    expect(road.mock.calls[1][1]).toMatchObject({ startX: 127, startY: 37, endX: 127, endY: 37.005 })
     expect(status).toHaveBeenCalledWith(200)
     expect(json).toHaveBeenCalledWith({ path: [coordinates[0], coordinates[2], coordinates[3], coordinates[4]] })
   } finally {
     road.mockRestore()
     search.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})
+
+it('takes the first four bus shape points from a route boarding near the selected stop', async () => {
+  vi.stubEnv('TMAP_APP_KEY', 'test-tmap')
+  vi.stubEnv('TMAP_TRANSIT_APP_KEY', 'test-transit')
+  const post = vi.spyOn(axios, 'post').mockResolvedValue({
+    data: { metaData: { plan: { itineraries: [
+      { legs: [{ mode: 'BUS', start: { lon: 127.01, lat: 37 } }] },
+      { legs: [
+        { mode: 'WALK' },
+        { mode: 'BUS', start: { lon: 127, lat: 37 }, passShape: {
+          linestring: '127,37 127,37 127,37.0001 127,37.0002 127,37.0003 127,37.0004',
+        } },
+      ] },
+    ] } } },
+  })
+  const json = vi.fn()
+  const status = vi.fn().mockReturnValue({ json })
+  try {
+    await busStopPath(
+      { method: 'POST', headers: {}, body: { start: { x: 127, y: 37 }, end: { x: 127, y: 37.005 } } } as NextApiRequest,
+      { status, setHeader: vi.fn() } as unknown as NextApiResponse,
+    )
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      'https://apis.openapi.sk.com/transit/routes',
+      expect.objectContaining({ startX: '127', startY: '37', endY: '37.005' }),
+      expect.objectContaining({ headers: expect.objectContaining({ appKey: 'test-transit' }) }),
+    )
+    expect(status).toHaveBeenCalledWith(200)
+    expect(json).toHaveBeenCalledWith({
+      source: 'transit', path: [[127, 37], [127, 37.0001], [127, 37.0002], [127, 37.0003]],
+    })
+  } finally {
+    post.mockRestore()
     vi.unstubAllEnvs()
   }
 })
@@ -129,7 +191,7 @@ it('returns the first TMAP place from the coordinate-only nearest search', async
   const search = vi.spyOn(axios, 'get').mockResolvedValue({
     data: { searchPoiInfo: { pois: { poi: [
       { name: '편의점', frontLat: '37.0052', frontLon: '127.0001' },
-      { name: '다른 정류장[버스정류장]', noorLat: '37.005', noorLon: '127' },
+      { name: '다른 카페', noorLat: '37.005', noorLon: '127' },
     ] } } },
   })
   const json = vi.fn()
@@ -141,6 +203,7 @@ it('returns the first TMAP place from the coordinate-only nearest search', async
     )
     expect(search.mock.calls[0][1]?.params).toMatchObject({
       centerLon: 127, centerLat: 37.005, sort: 'distance', count: 1,
+      categories: '편의점;카페;식당;병원',
     })
     expect(status).toHaveBeenCalledWith(200)
     expect(json).toHaveBeenCalledWith({ destination: [127.0001, 37.0052], name: '편의점' })

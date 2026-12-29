@@ -1,6 +1,6 @@
 import type { TmapCoordinate } from '@/types/routeType'
 import { getNextGbisStop } from './gbis'
-import { getBusStopCoordinates, getNearbyTagoPlaces, getTagoItems, type TagoStopParams } from './tago'
+import { fetchNearbyTagoPlaces, getBusStopCoordinates, getTagoItems, type TagoStopParams } from './tago'
 
 type BusRouteStop = {
   nodeid: string
@@ -54,10 +54,10 @@ async function getNextTagoStop(
 }
 
 // TAGO ID가 없으면 거리순으로 정렬된 주변 정류소 중 가장 가까운 항목을 사용한다.
-async function findNearestTagoStop(serviceKey: string, point: TmapCoordinate) {
-  const stops = await getNearbyTagoPlaces(serviceKey, {
+async function findNearestTagoStop(serviceKey: string, point: TmapCoordinate, signal?: AbortSignal) {
+  const stops = await fetchNearbyTagoPlaces(serviceKey, {
     gpsLati: String(point[1]), gpsLong: String(point[0]),
-  })
+  }, 18, 1, signal)
   return stops.find(stop => stop.tagoStop)?.tagoStop
 }
 
@@ -84,7 +84,7 @@ export async function findNextBusStop(input: {
   if (serviceKey) {
     try {
       const matched = !input.ids && input.start
-        ? await findNearestTagoStop(serviceKey, input.start)
+        ? await findNearestTagoStop(serviceKey, input.start, signal)
         : undefined
       const stop = input.ids ?? matched
       stopNumber ||= matched?.stopNumber

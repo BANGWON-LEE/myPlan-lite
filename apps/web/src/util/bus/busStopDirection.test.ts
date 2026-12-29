@@ -18,7 +18,6 @@ it.each([true, false])('resolves the destination before fetching the road path (
   } else {
     get.mockRejectedValueOnce(new Error('Missing stop'))
       .mockResolvedValueOnce({ data: { destination: [127.0012, 37], name: '근처 장소' } })
-      .mockResolvedValueOnce({ data: { destination: [127.0013, 37] } })
   }
 
   await expect(getBusStopDirection(stop, new AbortController().signal)).resolves.toBe(90)
@@ -28,26 +27,44 @@ it.each([true, false])('resolves the destination before fetching the road path (
   }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
   expect(get).toHaveBeenNthCalledWith(1, expect.stringMatching(/\/api\/busStopTmapMatch$/),
     expect.objectContaining({ params: { x: 127.001, y: 37, name: nextStop.nextName } }))
-  expect(get).toHaveBeenCalledTimes(found ? 1 : 3)
+  expect(get).toHaveBeenCalledTimes(found ? 1 : 2)
   if (!found) {
     expect(get).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/api\/busStopNearbyPlace$/),
       expect.objectContaining({ params: { x: 127.001, y: 37 } }))
-    expect(get).toHaveBeenNthCalledWith(3, expect.stringMatching(/\/api\/busStopTmapMatch$/),
-      expect.objectContaining({ params: { x: 127.0012, y: 37, name: '근처 장소', type: 'place' } }))
   }
   expect(post).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/api\/busStopPath$/), {
     start: { x: 127, y: 37 },
-    end: { x: found ? 127.0011 : 127.0013, y: 37 },
+    end: { x: found ? 127.0011 : 127.0012, y: 37 },
   }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
 })
 
-it('does not search TMAP without a next-stop coordinate', async () => {
-  const post = vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Next stop unavailable'))
+it('reverses the opposite stop bearing before searching nearby places', async () => {
+  const oppositeStop = { ...stop, y: 37.0001, tagoStop: { cityCode: '31070', nodeid: 'opposite' } }
+  const oppositeNext = { from: [127, 37.0001], to: [127.001, 37.0001], nextName: '반대편 다음 정류장' }
+  const post = vi.spyOn(axios, 'post')
+    .mockResolvedValueOnce({ data: nextStop })
+    .mockResolvedValueOnce({ data: oppositeNext })
+    .mockResolvedValueOnce({ data: { path: [] } })
   const get = vi.spyOn(axios, 'get')
+    .mockRejectedValueOnce(new Error('Missing stop'))
+    .mockResolvedValueOnce({ data: { destination: oppositeNext.to } })
 
-  await expect(getBusStopDirection(stop, new AbortController().signal)).resolves.toBeNull()
-  expect(post).toHaveBeenCalledOnce()
-  expect(get).not.toHaveBeenCalled()
+  await expect(getBusStopDirection(stop, new AbortController().signal, oppositeStop)).resolves.toBe(270)
+  expect(post).toHaveBeenNthCalledWith(2, expect.stringMatching(/busStopNext$/),
+    expect.objectContaining({ stop: oppositeStop.tagoStop }), expect.anything())
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(get.mock.calls.every(([url]) => url.endsWith('/busStopTmapMatch'))).toBe(true)
+})
+
+it('searches around the current stop when there is no next-stop coordinate', async () => {
+  vi.spyOn(axios, 'post')
+    .mockRejectedValueOnce(new Error('Next stop unavailable'))
+    .mockResolvedValueOnce({ data: { path } })
+  const get = vi.spyOn(axios, 'get').mockResolvedValueOnce({ data: { destination: [127.001, 37] } })
+
+  await expect(getBusStopDirection(stop, new AbortController().signal)).resolves.toBe(90)
+  expect(get).toHaveBeenCalledWith(expect.stringMatching(/busStopNearbyPlace$/),
+    expect.objectContaining({ params: { x: 127, y: 37 } }))
 })
 
 it('does not make a fallback request after the selection has been canceled', async () => {

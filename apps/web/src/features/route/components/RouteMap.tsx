@@ -1,4 +1,5 @@
 'use client'
+import type { TmapPoiItem } from '@/types/placeType'
 import MapScript from '@/features/platform/map/MapScript'
 import { useMapReadyStore, useMapStore } from '@/stores/useRouteStore'
 import { RouteMapProps, RoutePoint, WalkArgType } from '@/types/routeType'
@@ -21,6 +22,7 @@ import { useBusStopBearings, useWalkQuery } from '../api/api'
 import type { SharedRouteGeometry } from '../share/sharedRoute'
 
 type RouteMapWithShareProps = RouteMapProps & {
+  busStops: TmapPoiItem[]
   busStopForBearing?: RoutePoint['tagoStop']
   onShareGeometry: (
     snapshot: {
@@ -35,6 +37,7 @@ export default function RouteMap({
   selectedRoutePoints,
   onShareGeometry,
   busStopForBearing,
+  busStops,
 }: RouteMapWithShareProps) {
   const devicePosition = 'timestamp' in position ? position : null
 
@@ -125,7 +128,7 @@ export default function RouteMap({
     getStartPosition,
   })
 
-  const busStopBearings = useBusStopBearings(selectedRoutePoints, busStopForBearing)
+  const busStopBearings = useBusStopBearings(selectedRoutePoints, busStopForBearing, busStops)
 
   useEffect(() => {
     // 새 장소를 조회하는 동안 이전 결과가 남을 수 있으므로 현재 출발점과 장소에 해당하는 경로만 공유한다.
@@ -172,7 +175,7 @@ export default function RouteMap({
         goalPoint,
         `${index + 1}. ${goalPoint.name}`,
         index + 1,
-        busStopBearings[index] ?? undefined,
+        busStopBearings[index],
       )
       lineMarkersArr.push(marker)
     }

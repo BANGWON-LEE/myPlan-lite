@@ -124,6 +124,7 @@ export default function RouteCombined() {
           position={position}
           selectedRoutePoints={selectedRoutePoints}
           onShareGeometry={setShareSnapshot}
+          busStops={routeList.busStop}
           busStopForBearing={
             arrivalsReadyStop?.stopId === routeList.busStop[busStopIdx]?.id
               ? arrivalsReadyStop?.tagoStop

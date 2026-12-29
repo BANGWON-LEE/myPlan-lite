@@ -102,9 +102,9 @@ const nearbyStopsCache = new Map<
   { expiresAt: number; result: Promise<TmapPoiItem[]> }
 >()
 
-// 중심 좌표와 요청 개수가 같으면 5분간 결과를 재사용하며 동시 요청도 합친다.
-export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates, count = 18) {
-  const key = `${Number(coordinates.gpsLati)}:${Number(coordinates.gpsLong)}:${count}`
+// 중심 좌표, 요청 개수, 페이지가 같으면 5분간 결과를 재사용하며 동시 요청도 합친다.
+export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates, count = 18, pageNo = 1) {
+  const key = `${Number(coordinates.gpsLati)}:${Number(coordinates.gpsLong)}:${count}:${pageNo}`
   const cached = nearbyStopsCache.get(key)
   if (cached && cached.expiresAt > Date.now()) return cached.result
 
@@ -114,7 +114,7 @@ export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordin
     if (oldest !== undefined) nearbyStopsCache.delete(oldest)
   }
 
-  const result = fetchNearbyTagoPlaces(serviceKey, coordinates, count).catch(error => {
+  const result = fetchNearbyTagoPlaces(serviceKey, coordinates, count, pageNo).catch(error => {
     if (nearbyStopsCache.get(key)?.result === result) nearbyStopsCache.delete(key)
     throw error
   })
@@ -123,12 +123,14 @@ export function getNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordin
 }
 
 // TAGO의 500m 반경 조회 결과를 기존 장소 카드 형식으로 변환한다.
-async function fetchNearbyTagoPlaces(serviceKey: string, coordinates: StopCoordinates, count: number) {
-  const signal = AbortSignal.timeout(8000)
+export async function fetchNearbyTagoPlaces(
+  serviceKey: string, coordinates: StopCoordinates, count: number, pageNo: number,
+  signal = AbortSignal.timeout(8000),
+) {
   const stops = await getTagoItems<NearbyTagoStop>(
     'BusSttnInfoInqireService/getCrdntPrxmtSttnList',
     serviceKey,
-    { ...coordinates, numOfRows: String(count) },
+    { ...coordinates, numOfRows: String(count), pageNo: String(pageNo) },
     signal,
   )
 

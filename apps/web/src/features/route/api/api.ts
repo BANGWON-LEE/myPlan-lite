@@ -1,9 +1,10 @@
 import axios from 'axios'
-import { getBusStopBearing } from '../containers/drawRouteContainer'
+import { getBusStopBearing, getRoutePointFromPlace } from '../containers/drawRouteContainer'
 import type { NextBusStopRoute } from '@/util/bus/nextBusStop'
-import type { TagoStopParams } from '@/util/bus/tago'
+import { normalizeBusStopName, type TagoStopParams } from '@/util/bus/tago'
 import { purposes } from '@/data/constant'
-import { PlaceArgType } from '@/types/placeType'
+import { getDistanceMeters } from '@/util/location/calibration/geo'
+import { PlaceArgType, TmapPoiItem } from '@/types/placeType'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { getMyRouteList } from '../containers/RouteMainContainer'
 import {
@@ -93,72 +94,40 @@ export function useWalkQuery({
   })
 }
 
-// TAGO 좌표로 TMAP 정류소를 먼저 확인하고, 없으면 같은 좌표 주변의 첫 장소를 조회한다.
-async function getBusStopDestination(
-  { to, nextName }: NextBusStopRoute,
-  signal: AbortSignal,
-): Promise<TmapCoordinate> {
-  const params = { x: to[0], y: to[1] }
-  if (nextName) {
-    try {
-      const { data } = await axios.get<{ destination: TmapCoordinate }>(
-        `${apiOrigin}/api/busStopTmapMatch`,
-        { params: { ...params, name: nextName }, signal },
-      )
-      return data.destination
-    } catch (error) {
-      if (signal.aborted) throw error
-    }
-  }
-
-  let nearbyPlace: { destination: TmapCoordinate; name: string }
-  try {
-    const { data } = await axios.get<typeof nearbyPlace>(
-      `${apiOrigin}/api/busStopNearbyPlace`,
-      { params, signal },
-    )
-    nearbyPlace = data
-  } catch (error) {
-    if (signal.aborted) throw error
-    return to
-  }
-
-  // 주변 검색에서 찾은 장소를 같은 이름·좌표로 다시 확인한다.
-  if (!nearbyPlace.name?.trim()) return nearbyPlace.destination
-  try {
-    const [x, y] = nearbyPlace.destination
-    const { data } = await axios.get<{ destination: TmapCoordinate }>(
-      `${apiOrigin}/api/busStopTmapMatch`,
-      { params: { x, y, name: nearbyPlace.name, type: 'place' }, signal },
-    )
-    return data.destination
-  } catch (error) {
-    if (signal.aborted) throw error
-    return nearbyPlace.destination
-  }
-}
-
-export async function getBusStopDirection(
+async function getNextBusStop(
   { x, y, tagoStop }: Pick<RoutePoint, 'x' | 'y' | 'tagoStop'>,
   signal: AbortSignal,
-): Promise<number | null> {
-  let nextStop: NextBusStopRoute
+) {
   try {
     const { data } = await axios.post<NextBusStopRoute>(
       `${apiOrigin}/api/busStopNext`,
       { stop: tagoStop, start: { x, y } },
       { signal },
     )
-    nextStop = data
+    return data
   } catch (error) {
     if (signal.aborted) throw error
-    return null
+    return undefined
   }
+}
 
-  const { from } = nextStop
-  const to = await getBusStopDestination(nextStop, signal)
+async function matchNextBusStop(nextStop: NextBusStopRoute | undefined, signal: AbortSignal) {
+  if (!nextStop?.nextName) return undefined
   try {
-    const { data } = await axios.post<{ path: TmapCoordinate[] }>(
+    const { data } = await axios.get<{ destination: TmapCoordinate }>(
+      `${apiOrigin}/api/busStopTmapMatch`,
+      { params: { x: nextStop.to[0], y: nextStop.to[1], name: nextStop.nextName }, signal },
+    )
+    return data.destination
+  } catch (error) {
+    if (signal.aborted) throw error
+    return undefined
+  }
+}
+
+async function getTmapBearing(from: TmapCoordinate, to: TmapCoordinate, signal: AbortSignal) {
+  try {
+    const { data } = await axios.post<{ path: TmapCoordinate[]; source?: 'transit' }>(
       `${apiOrigin}/api/busStopPath`,
       {
         start: { x: from[0], y: from[1] },
@@ -166,29 +135,91 @@ export async function getBusStopDirection(
       },
       { signal },
     )
-    return getBusStopBearing(data.path, { from, to }) ?? null
+    return data.source === 'transit'
+      ? getBusStopBearing(data.path)
+      : getBusStopBearing(data.path, { from, to })
   } catch (error) {
     if (signal.aborted) throw error
-    return getBusStopBearing(undefined, { from, to }) ?? null
+    return getBusStopBearing(undefined, { from, to })
   }
 }
 
-export function useBusStopBearings(points: RoutePoint[], tagoStop?: RoutePoint['tagoStop']) {
+export async function getBusStopDirection(
+  stop: Pick<RoutePoint, 'x' | 'y' | 'tagoStop'>,
+  signal: AbortSignal,
+  oppositeStop?: RoutePoint,
+): Promise<number | null> {
+  const nextStop = await getNextBusStop(stop, signal)
+  const destination = await matchNextBusStop(nextStop, signal)
+  const from: TmapCoordinate = nextStop?.from ?? [stop.x, stop.y]
+  if (destination) {
+    const bearing = await getTmapBearing(from, destination, signal)
+    if (bearing !== undefined) return bearing
+  }
+
+  if (oppositeStop) {
+    const oppositeNext = await getNextBusStop(oppositeStop, signal)
+    const oppositeDestination = await matchNextBusStop(oppositeNext, signal)
+    if (oppositeNext && oppositeDestination) {
+      const bearing = await getTmapBearing(oppositeNext.from, oppositeDestination, signal)
+      if (bearing !== undefined) return (bearing + 180) % 360
+    }
+  }
+
+  // 다음 정류소 좌표가 있으면 그 주변에서 진행 방향을 잡을 장소를 찾는다.
+  const [x, y] = nextStop?.to ?? from
+  try {
+    const { data } = await axios.get<{ destination: TmapCoordinate }>(
+      `${apiOrigin}/api/busStopNearbyPlace`, { params: { x, y }, signal },
+    )
+    return await getTmapBearing(from, data.destination, signal) ?? null
+  } catch (error) {
+    if (signal.aborted) throw error
+    return null
+  }
+}
+
+function findOppositeBusStop(point: RoutePoint, stops: TmapPoiItem[]) {
+  const name = normalizeBusStopName(point.name)
+  let closest: RoutePoint | undefined
+  let closestDistance = 100
+  for (const stop of stops) {
+    if (!stop.tagoStop || normalizeBusStopName(stop.name) !== name) continue
+    if (stop.tagoStop.nodeid === point.tagoStop?.nodeid && stop.tagoStop.cityCode === point.tagoStop?.cityCode) continue
+    const candidate = getRoutePointFromPlace(stop)
+    if (!candidate) continue
+    const distance = getDistanceMeters(
+      { latitude: point.y, longitude: point.x },
+      { latitude: candidate.y, longitude: candidate.x },
+    )
+    if (distance < 5 || distance > closestDistance) continue
+    closest = { ...candidate, tagoStop: stop.tagoStop }
+    closestDistance = distance
+  }
+  return closest
+}
+
+export function useBusStopBearings(
+  points: RoutePoint[],
+  tagoStop: RoutePoint['tagoStop'],
+  stops: TmapPoiItem[],
+) {
   return useQueries({
-    queries: (tagoStop ? points : []).map(point => ({
-      queryKey: [
-        'bus-stop-direction-by-matched-place',
-        point.x,
-        point.y,
-        point.name,
-        tagoStop,
-      ],
-      enabled: point.category === 'busStop',
-      staleTime: 5 * 60_000,
-      retry: false,
-      queryFn: ({ signal }) => getBusStopDirection({ ...point, tagoStop }, signal),
+    queries: (tagoStop ? points : []).map(point => {
+      const selectedStop = { ...point, tagoStop }
+      const oppositeStop = point.category === 'busStop' ? findOppositeBusStop(selectedStop, stops) : undefined
+      return {
+        queryKey: ['bus-stop-direction', selectedStop, oppositeStop],
+        enabled: point.category === 'busStop',
+        staleTime: 5 * 60_000,
+        retry: false,
+        queryFn: ({ signal }: { signal: AbortSignal }) => getBusStopDirection(selectedStop, signal, oppositeStop),
+      }
+    }),
+    combine: results => results.map(result => ({
+      bearing: result.data ?? undefined,
+      isLoading: result.isLoading,
     })),
-    combine: results => results.map(result => result.data ?? null),
   })
 }
 

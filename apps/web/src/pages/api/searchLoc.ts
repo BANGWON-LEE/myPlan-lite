@@ -1,5 +1,5 @@
 import { supplementTagoStops } from '@/util/bus/supplementTagoStops'
-import { getNearbyTagoPlaces, getBusStopCoordinates } from '@/util/bus/tago'
+import { getNearbyTagoPlaces, getBusStopCoordinates, normalizeBusStopName } from '@/util/bus/tago'
 import { handleTossCors } from '@/util/common/tossCors'
 import { setResListCnt } from '@/util/route/RouteFunctions'
 import axios from 'axios'
@@ -21,16 +21,16 @@ export default async function getSearchLoc(
 
     // 화면의 10·20·30분 옵션은 time 쿼리에 각각 1·5·10으로 전달된다.
     const radius = time === '10' || time === '5' ? time : '1'
-    const { requestCount, displayCount } = {
-      '1': { requestCount: 14, displayCount: 6 },
-      '5': { requestCount: 18, displayCount: 10 },
-      '10': { requestCount: 24, displayCount: 16 },
+    const { tagoCount, tmapCount, displayCount } = {
+      '1': { tagoCount: 10, tmapCount: 14, displayCount: 6 },
+      '5': { tagoCount: 20, tmapCount: 18, displayCount: 10 },
+      '10': { tagoCount: 30, tmapCount: 24, displayCount: 16 },
     }[radius]
     try {
-      const stops = await getNearbyTagoPlaces(serviceKey, coordinates, requestCount)
+      const stops = await getNearbyTagoPlaces(serviceKey, coordinates, tagoCount)
       const appkey = process.env.TMAP_APP_KEY?.trim()
       const supplemental = appkey
-        ? await supplementTagoStops(stops, coordinates, { serviceKey, appkey, radius, count: requestCount })
+        ? await supplementTagoStops(stops, coordinates, { serviceKey, appkey, radius, count: tmapCount })
           .catch(() => [])
         : []
       const byId = new Map(stops.map(stop => [stop.id, stop]))
@@ -38,11 +38,18 @@ export default async function getSearchLoc(
         if (!byId.has(stop.id)) byId.set(stop.id, stop)
       }
       const orderedStops = [...byId.values()].sort((a, b) => Number(a.radius) - Number(b.radius))
-      const seenCoordinates = new Set<string>()
+      const stopsByCoordinates = new Map<string, { baseName: string; names: Set<string> }>()
       const places = orderedStops.filter(stop => {
         const key = `${Number(stop.noorLat)}:${Number(stop.noorLon)}`
-        if (seenCoordinates.has(key)) return false
-        seenCoordinates.add(key)
+        const name = normalizeBusStopName(stop.name).toLowerCase()
+        const baseName = name.replace(/[a-z0-9]+$/, '')
+        const existing = stopsByCoordinates.get(key)
+        if (!existing) {
+          stopsByCoordinates.set(key, { baseName, names: new Set([name]) })
+          return true
+        }
+        if (!baseName || existing.baseName !== baseName || existing.names.has(name)) return false
+        existing.names.add(name)
         return true
       }).slice(0, displayCount)
       const count = String(places.length)

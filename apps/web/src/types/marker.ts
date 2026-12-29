@@ -4,6 +4,7 @@ export type RouteMarkerProps = {
   index?: number
   color?: string
   busStopBearing?: number
+  isBusStopDirectionLoading?: boolean
 }
 
 export type simplePosition = {

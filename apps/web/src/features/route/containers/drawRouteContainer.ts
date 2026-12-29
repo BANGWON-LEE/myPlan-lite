@@ -48,7 +48,7 @@ export function getDrawRouteMarker(
   point: RoutePoint,
   title: string,
   order?: number,
-  busStopBearing?: number,
+  busStopDirection?: { bearing?: number; isLoading: boolean },
 ) {
   const markerColor = getOrderedMarkerColor(order! - 1)
 
@@ -57,7 +57,12 @@ export function getDrawRouteMarker(
     map,
     title,
     icon: {
-      content: renderRouteMarker({ index: order, color: markerColor, busStopBearing }),
+      content: renderRouteMarker({
+        index: order,
+        color: markerColor,
+        busStopBearing: busStopDirection?.bearing,
+        isBusStopDirectionLoading: busStopDirection?.isLoading,
+      }),
       anchor: new naver.maps.Point(15, 15),
     },
   })

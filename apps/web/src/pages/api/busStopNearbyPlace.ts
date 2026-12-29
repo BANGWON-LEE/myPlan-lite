@@ -25,7 +25,7 @@ export default async function busStopNearbyPlace(req: NextApiRequest, res: NextA
         timeout: 3000,
         params: {
           version: 1, centerLon: center[0], centerLat: center[1], radius: 1,
-          categories: '버스정류장;병원;편의점;약국;식당;은행;영화관;주유소',
+          categories: '편의점;카페;식당;병원',
           sort: 'distance', count: 1,
         },
       },
