@@ -1,6 +1,5 @@
 'use client'
 
-import axios from 'axios'
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { PlaceSearchResult } from '@/types/placeType'
@@ -10,6 +9,7 @@ import { usePurposeCardbtn } from '@/features/ui/PurposeCard/PurposeCard.logic'
 import type { useTimeCardBtn } from '@/features/ui/TimeCard/TimeCard.logic'
 import RouteSearchControls from './RouteSearchControls'
 import PurposeGrid from './PurposeGrid'
+import { fetchStartPlaces } from '../api/fetchStartPlaces'
 
 export default function StartPlaceSearch({
   time,
@@ -18,49 +18,62 @@ export default function StartPlaceSearch({
 }) {
   const [keyword, setKeyword] = useState('')
   const [places, setPlaces] = useState<PlaceSearchResult[]>([])
+  // 미리보기는 지도에 표시할 장소이고, 선택값은 경로 검색에 넘길 출발지다.
   const [preview, setPreview] = useState<PlaceSearchResult>()
   const [selected, setSelected] = useState<PlaceSearchResult | null>(null)
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
+  // 렌더링 사이에 요청 컨트롤러를 보관해 이전 검색을 취소할 수 있게 한다.
   const request = useRef<AbortController | null>(null)
   const { selectedPurpose, ...purposeGrid } = usePurposeCardbtn()
 
+  // 검색 화면을 떠날 때 진행 중인 요청을 취소한다.
   useEffect(() => () => request.current?.abort(), [])
 
-  async function search(event: FormEvent<HTMLFormElement>) {
+  // API 응답을 반영할 때와 검색 화면 상태를 초기화할 때 같은 콜백을 사용한다.
+  function onPlacesReceived(nextPlaces: PlaceSearchResult[]) {
+    setPlaces(nextPlaces)
+  }
+
+  function onStatusChange(nextStatus: string) {
+    setStatus(nextStatus)
+  }
+
+  function onLoadingChange(isLoading: boolean) {
+    setLoading(isLoading)
+  }
+
+  function onPreviewChange(place?: PlaceSearchResult) {
+    setPreview(place ? { ...place } : undefined)
+  }
+
+  function onSelectionChange(place: PlaceSearchResult | null) {
+    setSelected(place)
+  }
+
+  async function onSearch(event: FormEvent<HTMLFormElement>) {
+    // 검색 버튼과 Enter를 같은 폼 이벤트로 받고, 페이지 이동을 막는다.
     event.preventDefault()
     const purpose = keyword.trim()
-    if (!purpose) return setStatus('검색어를 입력해 주세요.')
+    if (!purpose) return onStatusChange('검색어를 입력해 주세요.')
 
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
-    setPlaces([])
-    setSelected(null)
-    setPreview(undefined)
-    setLoading(true)
-    setStatus('장소를 검색하는 중이에요.')
-
-    try {
-      const apiOrigin = process.env.NEXT_PUBLIC_ROUTE_API_ORIGIN ?? ''
-      const { data: { places } } = await axios.get<{ places: PlaceSearchResult[] }>(
-        `${apiOrigin}/api/searchPlace`,
-        { params: { purpose }, signal: controller.signal },
-      )
-      if (controller.signal.aborted) return
-      setPlaces(places)
-      setStatus(places.length ? '' : '검색 결과가 없어요.')
-    } catch {
-      if (!controller.signal.aborted)
-        setStatus('장소를 검색하지 못했어요. 다시 시도해 주세요.')
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
+    // 새 결과가 오기 전에 이전 결과와 출발지 선택을 비운다.
+    onPlacesReceived([])
+    onSelectionChange(null)
+    onPreviewChange()
+    await fetchStartPlaces(purpose, controller.signal, {
+      onPlacesReceived,
+      onStatusChange,
+      onLoadingChange,
+    })
   }
 
   return (
     <div className="mb-4 rounded-2xl border border-indigo-100 bg-white p-4">
-      <form onSubmit={search} role="search">
+      <form onSubmit={onSearch} role="search">
         <label
           htmlFor="start-place"
           className="mb-2 block text-sm font-semibold text-gray-800"
@@ -74,13 +87,14 @@ export default function StartPlaceSearch({
             value={keyword}
             maxLength={100}
             onChange={event => {
+              // 수정 전 검색어의 응답이 현재 화면에 반영되지 않도록 취소한다.
               request.current?.abort()
               setKeyword(event.target.value)
-              setPlaces([])
-              setSelected(null)
-              setPreview(undefined)
-              setLoading(false)
-              setStatus('')
+              onPlacesReceived([])
+              onSelectionChange(null)
+              onPreviewChange()
+              onLoadingChange(false)
+              onStatusChange('')
             }}
             placeholder="장소 이름 또는 주소"
             className="min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900"
@@ -100,12 +114,13 @@ export default function StartPlaceSearch({
         </p>
       )}
       <div className="relative isolate mt-3">
+        {/* 위치찾기를 누르기 전에는 첫 번째 검색 결과를 지도에 표시한다. */}
         <StartPlaceMap place={preview ?? places[0]} />
         <StartPlaceResultList
           places={places}
           selected={selected}
-          onSelect={setSelected}
-          onLocate={place => setPreview({ ...place })}
+          onSelect={onSelectionChange}
+          onLocate={onPreviewChange}
         />
       </div>
       {selected && (
@@ -113,9 +128,7 @@ export default function StartPlaceSearch({
           선택한 출발 장소 · {selected.name}
         </p>
       )}
-      {selected && (
-        <PurposeGrid {...purposeGrid} />
-      )}
+      {selected && <PurposeGrid {...purposeGrid} />}
       {selected && (
         <div className="mt-4">
           <RouteSearchControls
