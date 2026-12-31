@@ -154,11 +154,12 @@ export default function RouteCombined() {
             : undefined
         }
       />
-      {invalidStart ? (
+      {invalidStart && (
         <p role="alert" className="p-4 text-center text-gray-700">
           출발 장소 좌표를 확인할 수 없어요. 출발 장소를 다시 선택해 주세요.
         </p>
-      ) : fixedStart ? (
+      )}
+      {fixedStart ? (
         renderRoute(fixedStart)
       ) : (
         <RoutePermissionGate>{renderRoute}</RoutePermissionGate>
