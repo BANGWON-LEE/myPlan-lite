@@ -1,9 +1,9 @@
 import { filterApiData, formatResult } from '@/util/common/common'
-import axios from 'axios'
+import axios, { AxiosError, AxiosHeaders } from 'axios'
 import { expect, it, vi } from 'vitest'
-import { getMyRouteList } from './RouteMainContainer'
+import { getMyRouteList, isPlaceSearchServerError } from './getMyRouteList'
 
-vi.mock('axios', () => ({ default: { get: vi.fn() } }))
+vi.mock('axios', { spy: true })
 
 it('keeps convenience stores separate while combining both parking keyword results', async () => {
   const convenienceStore = {
@@ -60,4 +60,20 @@ it('keeps convenience stores separate while combining both parking keyword resul
     편의점: [convenienceStore],
     공영주차장: [nearbyParking, publicParking],
   })
+})
+
+it.each([400, 499, 500, 503, 599])('classifies HTTP %i from place lookup', async status => {
+  const config = { headers: new AxiosHeaders() }
+  const failure = new AxiosError('Place search failed', undefined, config, undefined, {
+    status, statusText: '', data: null, headers: {}, config,
+  })
+  vi.mocked(axios.get).mockRejectedValueOnce(failure)
+
+  const request = getMyRouteList(null, [['편의점']], '1')
+  await expect(request).rejects.toBe(failure)
+  expect(isPlaceSearchServerError(failure)).toBe(status >= 500)
+})
+
+it('does not classify a network error without an HTTP response as a server error', () => {
+  expect(isPlaceSearchServerError(new AxiosError('Network error'))).toBe(false)
 })
