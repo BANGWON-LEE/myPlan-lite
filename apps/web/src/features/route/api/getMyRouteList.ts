@@ -1,31 +1,7 @@
-import { PlaceApiDataType, TmapPoiItem } from '@/types/placeType'
+import type { PlaceApiDataType, TmapPoiItem } from '@/types/placeType'
 import axios from 'axios'
 
-function removeDuplicatePlaces(places: TmapPoiItem[]) {
-  const uniquePlaces = new Map<string, TmapPoiItem>()
-  for (const place of places) {
-    if (!uniquePlaces.has(place.id)) uniquePlaces.set(place.id, place)
-  }
-  return [...uniquePlaces.values()]
-}
-
-function sortPlacesByDistance(places: TmapPoiItem[]) {
-  return [...places].sort((a, b) => Number(a.radius) - Number(b.radius))
-}
-
-function mergePlaceResponses(
-  responses: PlaceApiDataType[],
-  isParkingSearch: boolean,
-): TmapPoiItem[] {
-  const allPlaces = responses.flatMap(
-    ({ data }) => data.searchPoiInfo?.pois?.poi ?? [],
-  )
-  const places = isParkingSearch
-    ? allPlaces.filter(place => place.middleBizName === '자동차시설')
-    : allPlaces
-  if (responses.length === 1) return places
-  return sortPlacesByDistance(removeDuplicatePlaces(places))
-}
+import { mergePlaceResponses } from '../containers/placeContainer'
 
 export async function getMyRouteList(
   position: { coords: Pick<GeolocationCoordinates, 'latitude' | 'longitude'> } | null,
@@ -53,4 +29,10 @@ export async function getMyRouteList(
       return mergePlaceResponses(responses, isParkingSearch)
     }),
   )
+}
+
+export function isPlaceSearchServerError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status !== undefined && status >= 500 && status < 600
 }

@@ -6,7 +6,7 @@ import { purposes } from '@/data/constant'
 import { getDistanceMeters } from '@/util/location/calibration/geo'
 import { PlaceArgType, TmapPoiItem } from '@/types/placeType'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { getMyRouteList } from '../containers/RouteMainContainer'
+import { getMyRouteList } from './getMyRouteList'
 import {
   RoutePoint,
   TmapCoordinate,
